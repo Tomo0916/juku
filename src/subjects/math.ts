@@ -3,7 +3,7 @@
  * 数式は $…$（KaTeX）。答えが同じになる選択肢が出ないように、値で重なりを除く。
  */
 import { type QA, registerUnits } from './units'
-import { makeChoice } from '../math/more'
+import { PROB_GENS, mixedProb } from '../math/prob'
 
 const rnd = (lo: number, hi: number) => lo + Math.floor(Math.random() * (hi - lo + 1))
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
@@ -307,8 +307,12 @@ function polyCalc(): QA {
   const a = rnd(2, 6)
   const b = rnd(2, 6)
   const c = b * rnd(1, 6)
-  const right = $(`y = ${frac(-a, b)}x + ${c / b}`)
-  return qa(`${$(`${a}x + ${b}y = ${c}`)} を y について解くと？`, right, [$(`y = ${frac(a, b)}x + ${c / b}`), $(`y = ${frac(-b, a)}x + ${frac(c, a)}`), $(`y = ${-a}x + ${c - b}`)], `${a}x を移項して、両辺を ${b} でわる。`)
+  const cx = (u: number, v: number) => {
+    const t = frac(u, v)
+    return t === '1' ? '' : t === '-1' ? '-' : t
+  }
+  const right = $(`y = ${cx(-a, b)}x + ${c / b}`)
+  return qa(`${$(`${a}x + ${b}y = ${c}`)} を y について解くと？`, right, [$(`y = ${cx(a, b)}x + ${c / b}`), $(`y = ${cx(-b, a)}x + ${frac(c, a)}`), $(`y = ${cx(-a, 1)}x + ${c - b}`)], `${a}x を移項して、両辺を ${b} でわる。`)
 }
 
 /** 2章 連立方程式 */
@@ -431,10 +435,6 @@ function quartile(): QA {
 }
 
 /** 6章 確率（4択トレーニングの確率と同じ） */
-function prob(): QA {
-  const c = makeChoice('prob')
-  return { q: c.prompt, a: c.answer, wrong: c.choices.filter((x) => x !== c.answer), note: c.note }
-}
 
 const M = (id: string, grade: string, chapter: string, label: string, gen: () => QA) => ({ id, subject: 'math' as const, field: grade === '中1' ? '中1（未来へひろがる数学1）' : '中2（未来へひろがる数学2）', label: `${chapter} ${label}`, grade, chapter: `${grade}・${chapter}`, items: [], gen, tex: true })
 
@@ -451,6 +451,12 @@ registerUnits([
   M('m2_linear', '中2', '3章', '一次関数', linearFn),
   M('m2_angle', '中2', '4章', '図形の調べ方（角と平行線・多角形）', angles),
   M('m2_shape', '中2', '5章', '図形の性質と証明（三角形・四角形）', shapeProps),
-  M('m2_prob', '中2', '6章', '場合の数と確率', prob),
+  M('m2_p1', '中2', '6章', '確率① 確率の意味', PROB_GENS.meaning),
+  M('m2_p2', '中2', '6章', '確率② 場合の数（樹形図・並べ方・組み合わせ）', PROB_GENS.cases),
+  M('m2_p3', '中2', '6章', '確率③ 確率の求め方（さいころ・カード・玉・くじ）', PROB_GENS.basic),
+  M('m2_p4', '中2', '6章', '確率④ 2つのさいころ', PROB_GENS.twoDice),
+  M('m2_p5', '中2', '6章', '確率⑤ 硬貨・じゃんけん・くじ・玉を2つ以上', PROB_GENS.multi),
+  M('m2_p6', '中2', '6章', '確率⑥ 起こらない確率（少なくとも）', PROB_GENS.complement),
+  M('m2_prob', '中2', '6章', '場合の数と確率（まとめ）', mixedProb),
   M('m2_box', '中2', '7章', '箱ひげ図とデータの活用', quartile),
 ])

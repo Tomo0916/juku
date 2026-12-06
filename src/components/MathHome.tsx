@@ -11,6 +11,7 @@ import { UNITS } from '../subjects/units'
 import { YachtGame, YachtQuiz, YachtRanking, Die } from './Yacht'
 import { YachtRoom } from './YachtRoom'
 import { YACHT_ENABLED } from '../features'
+import { ProbViz } from './ProbViz'
 
 const PROOF_URL = 'https://tomo0916.github.io/proof/'
 const BEST_KEY = 'calc-best-v1'
@@ -381,6 +382,7 @@ export function ChoiceView({ q, chosen, onAnswer }: { q: ChoiceQ; chosen: string
         })}
       </div>
       {answered && chosen !== q.answer && q.note && <p className="fine proof-explain">{q.note}</p>}
+      {answered && q.viz && <ProbViz v={q.viz} />}
     </div>
   )
 }

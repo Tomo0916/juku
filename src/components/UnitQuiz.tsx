@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { logActivity } from '../activity'
 import { UNITS, type UnitQ, type UnitSubject, makeUnitQ, unitSize } from '../subjects/units'
 import { texHtml } from '../math/tex'
+import { ProbViz } from './ProbViz'
 
 /** 数式（$…$）があれば KaTeX で */
 const T = ({ s, tex }: { s: string; tex?: boolean }) => (tex ? <span dangerouslySetInnerHTML={{ __html: texHtml(s) }} /> : <>{s}</>)
@@ -128,6 +129,7 @@ export function UnitQuestionView({ q, chosen, onAnswer }: { q: UnitQ; chosen: st
           <T s={q.note} tex={q.tex} />
         </p>
       )}
+      {answered && q.viz && <ProbViz v={q.viz} />}
     </div>
   )
 }

@@ -7,7 +7,20 @@ export interface QA {
   a: string
   wrong: string[]
   note?: string
+  /** 解説の図（確率の表・樹形図など） */
+  viz?: Viz
 }
+
+/** 解説の図 */
+export type Viz =
+  // 表（2つのさいころ・じゃんけんなど）：hit[r][c] が条件に合うところ
+  | { t: 'grid'; rowTitle: string; colTitle: string; rows: string[]; cols: string[]; hit: boolean[][] }
+  // 樹形図：葉ごとの道すじ（左から順に）と、条件に合うか
+  | { t: 'tree'; heads: string[]; paths: string[][]; hit: boolean[] }
+  // ものの集まり（玉・カード・くじ・さいころの目）：1つ取り出す
+  | { t: 'items'; items: { label: string; color?: string; hit: boolean }[] }
+  // 組の一覧（同時に2つ取り出す）
+  | { t: 'pairs'; pairs: { a: { label: string; color?: string }; b: { label: string; color?: string }; hit: boolean }[] }
 export interface Unit {
   id: string
   subject: UnitSubject
@@ -38,13 +51,14 @@ export interface UnitQ {
   choices: string[]
   answer: string
   note?: string
+  viz?: Viz
 }
 /** 単元から1問（choices は4つ） */
 export function makeUnitQ(unitIds: string[]): UnitQ {
   const us = UNITS.filter((u) => unitIds.includes(u.id))
   const u = us[Math.floor(Math.random() * us.length)] ?? UNITS[0]
   const it = u.gen ? u.gen() : u.items[Math.floor(Math.random() * u.items.length)]
-  return { key: `${u.id}:${it.q}`, unit: u.id, tex: u.tex, prompt: it.q, choices: shuffle([it.a, ...it.wrong.slice(0, 3)]), answer: it.a, note: it.note }
+  return { key: `${u.id}:${it.q}`, unit: u.id, tex: u.tex, prompt: it.q, choices: shuffle([it.a, ...it.wrong.slice(0, 3)]), answer: it.a, note: it.note, viz: it.viz }
 }
 
 /** 単元の問題数（自動の単元は「∞」） */

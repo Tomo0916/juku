@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ProbViz } from './ProbViz'
 import { logActivity } from '../activity'
 import { loadProfile } from '../avatar/profile'
 import { CHECK_COUNT, type CheckQ, type CheckUnit, PASS_RATE, makeCheck, sendCheck } from '../checks'
@@ -132,6 +133,7 @@ export function CheckTest({ unit, onExit }: { unit: CheckUnit; onExit: () => voi
         </div>
       )}
       {answered && chosen !== q.answer && q.note && <p className="fine proof-explain" dangerouslySetInnerHTML={{ __html: q.tex ? texHtml(q.note) : escapeText(q.note) }} />}
+      {answered && chosen !== q.answer && q.viz && <ProbViz v={q.viz} />}
       {answered && (
         <button className="primary big-btn" onClick={next}>
           {i + 1 >= qs.length ? '結果を見る' : '次へ'}
