@@ -1,6 +1,9 @@
 /** 数学：方程式・分数・文字式・確率（4択の問題は TeX の文字で返す） */
 import { shuffle } from '../quiz'
 
+import { mixedProb } from './prob'
+import type { Viz } from '../subjects/units'
+
 export type ChoiceKind = 'frac' | 'expr' | 'prob'
 export const CHOICE_INFO: Record<ChoiceKind, { label: string; detail: string; grade: string }> = {
   frac: { label: '分数の計算', detail: 'たし算・ひき算・かけ算・わり算', grade: '小学校' },
@@ -16,6 +19,8 @@ export interface ChoiceQ {
   choices: string[]
   answer: string
   note?: string
+  /** 解説の図（確率） */
+  viz?: Viz
 }
 
 const rnd = (lo: number, hi: number) => lo + Math.floor(Math.random() * (hi - lo + 1))
@@ -139,56 +144,14 @@ function makeExpr(): ChoiceQ {
 
 // ---------- 確率 ----------
 function makeProb(): ChoiceQ {
-  const t = rnd(0, 4)
-  let prompt = ''
-  let right: F = [1, 2]
-  let note = ''
-  if (t === 0) {
-    const k = rnd(2, 4)
-    if (Math.random() < 0.5) {
-      const n = Math.floor(6 / k)
-      prompt = `1個のさいころを投げるとき、${k}の倍数の目が出る確率は？`
-      right = red([n, 6])
-      note = `${k}の倍数は${n}通り。全部で6通りなので ${n}/6。`
-    } else {
-      const m = rnd(2, 5)
-      prompt = `1個のさいころを投げるとき、${m}以上の目が出る確率は？`
-      right = red([7 - m, 6])
-      note = `${m}以上は${7 - m}通り。全部で6通り。`
-    }
-  } else if (t === 1) {
-    const s = rnd(3, 11)
-    const n = 6 - Math.abs(7 - s)
-    prompt = `2個のさいころを同時に投げるとき、出る目の和が${s}になる確率は？`
-    right = red([n, 36])
-    note = `目の出方は全部で36通り。和が${s}になるのは${n}通り。`
-  } else if (t === 2) {
-    const c = rnd(2, 3)
-    const all = 2 ** c
-    if (Math.random() < 0.5) {
-      prompt = `${c}枚の硬貨を同時に投げるとき、少なくとも1枚は表が出る確率は？`
-      right = red([all - 1, all])
-      note = `すべて裏になる1通りを、全部の${all}通りからひく。`
-    } else {
-      prompt = `${c}枚の硬貨を同時に投げるとき、${c}枚とも表が出る確率は？`
-      right = red([1, all])
-      note = `全部で${all}通りのうち1通り。`
-    }
-  } else if (t === 3) {
-    const r = rnd(1, 6)
-    const w = rnd(1, 6)
-    prompt = `袋の中に赤玉が${r}個、白玉が${w}個入っている。1個取り出すとき、赤玉である確率は？`
-    right = red([r, r + w])
-    note = `玉は全部で${r + w}個、そのうち赤玉は${r}個。`
-  } else {
-    const n = rnd(5, 12)
-    const m = rnd(1, n - 1)
-    prompt = `${n}本のうち、当たりが${m}本入っているくじがある。1本引くとき、はずれる確率は？`
-    right = red([n - m, n])
-    note = `はずれは${n - m}本。`
+  // 中2・6章の問題（src/math/prob.ts）からまぜて出す
+  const x = mixedProb()
+  const choices = [x.a, ...x.wrong]
+  for (let i = choices.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[choices[i], choices[j]] = [choices[j], choices[i]]
   }
-  const wrongs: F[] = [red([right[1] - right[0], right[1]]), red([right[0], right[1] + 1]), red([right[0] + 1, right[1]]), red([1, right[1]]), red([right[0], right[1] * 2])]
-  return { kind: 'prob', prompt, note, ...choicesOf(right, wrongs.filter((w) => w[0] < w[1])) }
+  return { kind: 'prob', prompt: x.q, note: x.note, choices, answer: x.a, viz: x.viz }
 }
 
 export function makeChoice(kind: ChoiceKind): ChoiceQ {

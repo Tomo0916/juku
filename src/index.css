@@ -685,3 +685,33 @@ input.wrong { border-color: var(--ng) !important; background: var(--ng-soft) !im
 .yroom-quiz { border: 2px solid var(--accent); border-radius: 14px; padding: 8px; background: var(--surface); }
 .yroom-sheet-title { margin: 12px 0 0; }
 button.small { font-size: 0.8rem; padding: 6px 10px; }
+
+/* ---------- 確率の解説の図 ---------- */
+.pv { margin: 10px 0 4px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.pv-scroll { overflow-x: auto; }
+.pv-count { margin: 8px 0 0; font-size: 0.9rem; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pv-mark { display: inline-block; width: 14px; height: 14px; border-radius: 4px; background: #ffd66b; border: 1px solid #e0a800; }
+.pv-grid { border-collapse: collapse; margin: 0 auto; font-variant-numeric: tabular-nums; }
+.pv-grid th, .pv-grid td { width: 30px; height: 28px; text-align: center; border: 1px solid var(--line); font-size: 0.85rem; padding: 0; }
+.pv-grid thead th, .pv-grid tbody th { background: var(--surface-2); font-weight: 700; }
+.pv-grid td.hit { background: #ffd66b; color: #9a6a00; }
+.pv-corner { font-size: 0.65rem !important; white-space: nowrap; width: auto !important; padding: 0 4px !important; }
+.pv-tree { border-collapse: collapse; margin: 0 auto; font-size: 0.85rem; }
+.pv-tree th { font-size: 0.7rem; color: var(--ink-2); font-weight: 400; padding: 0 10px 4px; }
+.pv-tree td { padding: 0 10px; height: 24px; position: relative; text-align: left; white-space: nowrap; }
+.pv-tree td.cont::before { content: ''; position: absolute; left: 18px; top: 0; bottom: 0; border-left: 1px solid var(--line); }
+.pv-tree td.node:not(:first-child)::before { content: '─'; color: var(--ink-2); margin-right: 2px; }
+.pv-tree tr:not(:first-child) td.node { border-top: 1px dashed var(--line); }
+.pv-node { display: inline-block; padding: 1px 6px; border-radius: 8px; background: var(--surface-2); }
+.pv-tree tr.hit td.last .pv-node { background: #ffd66b; }
+.pv-tree tr.hit .pv-leaf { color: #c98c00; font-weight: 800; }
+.pv-items { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.pv-item { min-width: 34px; height: 34px; padding: 0 6px; display: grid; place-items: center; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); font-weight: 700; font-size: 1rem; }
+.pv-item.ball { width: 30px; min-width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 1px solid #999; }
+.pv-item.hit { outline: 3px solid #ffb800; outline-offset: 2px; background-color: #ffd66b; }
+.pv-item.ball.hit { background-color: unset; }
+.pv-pairs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.pv-pair { display: inline-flex; gap: 3px; padding: 3px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); }
+.pv-pair.hit { background: #ffd66b; border-color: #e0a800; }
+.pv-chip { min-width: 26px; height: 26px; display: grid; place-items: center; padding: 0 4px; border-radius: 7px; background: var(--surface); font-size: 0.8rem; font-weight: 700; }
+.pv-chip.ball { border-radius: 50%; width: 26px; padding: 0; border: 1px solid #999; color: #222; font-size: 0.65rem; }

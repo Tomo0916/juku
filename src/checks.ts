@@ -8,7 +8,7 @@ import { makeProof } from './math/proof'
 import { CHOICE_INFO, CHOICE_KINDS, makeChoice } from './math/more'
 import { meaningText, pickDistractors, shuffle } from './quiz'
 import { GEO_INFO, type GeoKind, type GeoQ, REGIONS, makeGeo } from './social/geo'
-import { UNITS, makeUnitQ } from './subjects/units'
+import { UNITS, makeUnitQ, type Viz } from './subjects/units'
 import type { Word } from './types'
 
 export type CheckSubject = 'english' | 'math' | 'social' | 'science' | 'japanese'
@@ -20,6 +20,8 @@ export interface CheckQ {
   /** 数式（$…$）を含む */
   tex?: boolean
   figure?: string
+  /** 解説の図（確率） */
+  viz?: Viz
   geo?: GeoQ
   choices?: string[]
   /** 数字で答える問題 */
@@ -103,7 +105,7 @@ export function checkUnits(words: Word[]): CheckUnit[] {
       label: `${u.field}：${u.label}`,
       make: () => {
         const q = makeUnitQ([u.id])
-        return { prompt: q.prompt, tex: q.tex, choices: q.choices, answer: q.answer, note: q.note }
+        return { prompt: q.prompt, tex: q.tex, choices: q.choices, answer: q.answer, note: q.note, viz: q.viz }
       },
     })
   }
