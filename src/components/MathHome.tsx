@@ -10,6 +10,7 @@ import { UnitList, UnitQuiz } from './UnitQuiz'
 import { UNITS } from '../subjects/units'
 import { YachtGame, YachtQuiz, YachtRanking, Die } from './Yacht'
 import { YachtRoom } from './YachtRoom'
+import { YACHT_ENABLED } from '../features'
 
 const PROOF_URL = 'https://tomo0916.github.io/proof/'
 const BEST_KEY = 'calc-best-v1'
@@ -79,6 +80,7 @@ export function MathHome({ launch, onLaunched }: { launch?: { calc?: string; uni
       <p className="fine">教科書（啓林館「未来へひろがる数学」）の章ごとの4択10問。問題は毎回自動で作られるので、何回でも練習できます。</p>
       <UnitList subject="math" onPlay={(units, title) => setUnitPlay({ units, title })} />
 
+      {YACHT_ENABLED && (
       <section className="subject-section yacht-home">
         <h3>
           <Die v={5} size={20} /> ヨット（サイコロゲームで確率）
@@ -103,6 +105,7 @@ export function MathHome({ launch, onLaunched }: { launch?: { calc?: string; uni
           </button>
         </div>
       </section>
+      )}
 
       <section className="subject-section">
         <h3>

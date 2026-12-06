@@ -14,3 +14,4 @@
 - フォルダ名に `data` を使わない（.gitignore で GitHub に上がらず、公開のビルドが失敗する）。大きな変更のあとは、新しく clone して npm ci → npm run build で確かめる
 - 教科書（東大阪市・2026年度）：国語＝光村、数学＝啓林館、理科＝啓林館、地理＝帝国、歴史＝日文、英語＝三省堂。単元は教科書の章の順・名前に合わせる。数学の章ごとの自動問題は `src/subjects/math.ts`（`gen`）、理科・社会・国語は `lines()` の1行1問（問題|正解|誤1|誤2|誤3|解説）。単元の id は宿題・記録・合格に残るので変えない
 - リポジトリ名は 2026-11-30 に englishwords → juku に変更。公開は https://tomo0916.github.io/juku/（base はワークフローがリポジトリ名から自動で決める）。ニックネームのログイン用ドメイン `nick.englishwords.local` は変えない（変えると全員ログインできなくなる）
+- ヨット（`src/math/yacht/`・`Yacht.tsx`・`YachtRoom.tsx`、SQL は battle.sql の yacht_*）は 2026-12-07 先生の指示でしまってある。`src/features.ts` の `YACHT_ENABLED` を true にすると数学のタブに出る（出すときはお知らせも足す）
