@@ -47,7 +47,13 @@ export function Admin({ me, words, onBack, onBattle, onRecords }: { me: string; 
 
   const load = useCallback(async () => {
     if (!supabase) return
-    const [o, r, m] = await Promise.all([supabase.rpc('admin_get_signup'), supabase.rpc('admin_list_requests'), supabase.rpc('admin_list_members')])
+    const sb0 = supabase
+    // 名前つきの一覧（admin_list_members2）がまだないときは、前の一覧
+    const members = async () => {
+      const m2 = await sb0.rpc('admin_list_members2')
+      return m2.error ? sb0.rpc('admin_list_members') : m2
+    }
+    const [o, r, m] = await Promise.all([supabase.rpc('admin_get_signup'), supabase.rpc('admin_list_requests'), members()])
     const e = o.error ?? r.error ?? m.error
     if (e) return setErr(e.message)
     setErr('')

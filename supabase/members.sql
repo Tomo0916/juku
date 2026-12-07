@@ -109,8 +109,20 @@ end $$;
 -- 先生が決めた名前（固定の名前）。あるときは、アプリのどこでもこの名前を出す（ログインのニックネームは変わらない）
 alter table public.allowed_users add column if not exists display_name text;
 
-drop function if exists public.admin_list_members();
 create or replace function public.admin_list_members()
+returns table (email text, note text, is_admin boolean, created_at timestamptz, last_sign_in_at timestamptz, registered boolean)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception '講師のみ'; end if;
+  return query
+    select a.email, a.note, a.is_admin, a.created_at, u.last_sign_in_at, (u.id is not null)
+    from public.allowed_users a
+    left join auth.users u on lower(u.email) = lower(a.email)
+    order by a.created_at desc;
+end $$;
+
+-- メンバー一覧（先生が決めた名前つき）。元の admin_list_members は消さずに残す
+create or replace function public.admin_list_members2()
 returns table (email text, note text, is_admin boolean, created_at timestamptz, last_sign_in_at timestamptz, registered boolean, display_name text)
 language plpgsql stable security definer set search_path = public as $$
 begin
