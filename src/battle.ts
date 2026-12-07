@@ -64,6 +64,11 @@ export interface Player {
   lv?: number
   mult?: number
   shields?: number | null
+  /** 先生も参加している */
+  teacher?: boolean
+  /** 最後に答えてからの時間（ミリ秒。対戦中だけ） */
+  idle_ms?: number | null
+  streak?: number | null
   /** 表彰用の記録（終わってから届く） */
   stats?: {
     lucky?: number
@@ -88,7 +93,17 @@ export interface Battle {
   code?: string | null
   status: 'ready' | 'run' | 'closed'
   phase: Phase
-  mode: 'team' | 'solo'
+  mode: 'team' | 'solo' | 'raid'
+  /** ボス戦：ボス（CPU か先生）・強さ・姿・仕掛け・先生の技・決着・今の様子 */
+  boss?: 'cpu' | 'teacher'
+  level?: 'easy' | 'normal' | 'hard'
+  skin?: string | null
+  gim?: boolean
+  acts?: { k: string; at: number; v?: string | null }[]
+  raid_result?: { win: boolean; at: string; last?: string | null } | null
+  raid?: RaidState | null
+  /** みんなの活躍（最近の正解） */
+  feed?: FeedItem[]
   teams: number
   word_ids: number[]
   /** 一問一答の単元 */
@@ -105,6 +120,42 @@ export interface Battle {
   /** 受け取ったときの端末の時刻（サーバーとの時計のずれを直すため） */
   at: number
 }
+
+export interface RaidState {
+  max: number
+  dmg: number
+  hp: number
+  /** クラスのHP（100 から） */
+  party: number
+  n: number
+  wrong: number
+  atks: { at: number; dmg: number; big: boolean; flinch: boolean; by: 'cpu' | 'teacher' }[]
+  next_at: number | null
+  next_big: boolean
+  weak: BattleKind | null
+  rage: boolean
+  win: boolean | null
+  last: string | null
+}
+export interface FeedItem {
+  n: string
+  k: BattleKind
+  add: number
+  s: number
+  w?: boolean
+  at: number
+}
+/** 先生の技（ボス戦）。CPU のボスでは味方、先生がボスのときは攻撃 */
+export const RAID_SKILLS: Record<string, { label: string; detail: string; cd: number; boss: 'cpu' | 'teacher' | 'both' }> = {
+  hit: { label: '攻撃', detail: 'ボスに最大HPの6%のダメージ', cd: 30, boss: 'cpu' },
+  heal: { label: '回復', detail: 'クラスのHPを15回復', cd: 60, boss: 'cpu' },
+  guard: { label: '防御', detail: '15秒間、ボスの攻撃が半分', cd: 60, boss: 'cpu' },
+  weak: { label: '弱点チェンジ', detail: '60秒間、選んだ種類が弱点（ダメージ2倍）', cd: 60, boss: 'both' },
+  atk: { label: '攻撃', detail: 'クラスのHPを8へらす', cd: 30, boss: 'teacher' },
+  big: { label: '必殺技', detail: '10秒後に20のダメージ（その間にみんなでたくさん正解するとひるんで半分）', cd: 120, boss: 'teacher' },
+}
+/** 生徒が答えてから「手が止まっている」とみなす時間 */
+export const IDLE_MS = 90_000
 
 export const TEAM_NAMES = ['レッド', 'ブルー', 'グリーン', 'イエロー', 'パープル', 'オレンジ']
 export const teamName = (t: number) => `${TEAM_NAMES[t] ?? t + 1}チーム`
@@ -148,6 +199,25 @@ export const adminLatest = () => call('admin_battle_latest')
 export const adminStart = (id: string) => call('admin_battle_start', { p_id: id })
 export const adminFinish = (id: string) => call('admin_battle_finish', { p_id: id })
 export const adminMove = (id: string, user: string, team: number) => call('admin_battle_move', { p_id: id, p_user: user, p_team: team })
+export const adminAct = (id: string, k: string, v?: string) => call('admin_battle_act', { p_id: id, p_k: k, p_v: v ?? null })
+export const adminRebalance = (id: string) => call('admin_battle_rebalance', { p_id: id })
+export interface BattleStats {
+  kinds: Record<string, { n: number; ok: number }>
+  miss: { q: string; a: string | null; kind: BattleKind; miss: number; n: number }[]
+}
+export async function adminStats(id: string): Promise<BattleStats | null> {
+  if (!supabase) return null
+  const { data, error } = await supabase.rpc('admin_battle_stats', { p_id: id })
+  if (error) return null
+  return data as BattleStats
+}
+/** ボス戦：決着していたら記録してもらう（だれが呼んでもよい） */
+export async function raidCheck(id: string) {
+  if (!supabase) return
+  await supabase.rpc('raid_check', { p_id: id })
+}
+/** SQL の再実行がまだで、新しい関数がないときのエラーか */
+const isMissingFn = (m: string) => /Could not find the function|PGRST202|does not exist/i.test(m)
 export async function adminAwards(id: string, list: { key: string; userId: string }[]) {
   if (!supabase || !list.length) return
   await supabase.rpc('admin_battle_awards', { p_id: id, p_awards: list.map((a) => ({ key: a.key, user_id: a.userId })) })
@@ -170,9 +240,9 @@ export async function adminFinalize(id: string) {
   if (!supabase) return
   await supabase.rpc('admin_battle_finalize', { p_id: id })
 }
-export async function adminCreate(o: { subject: Subject; mode: 'team' | 'solo'; teams: number; ids: number[]; kinds: BattleKind[]; sec: number; hideLast: boolean; title: string; fun: boolean; handicap: boolean; units?: string[] }) {
+export async function adminCreate(o: { subject: Subject; mode: 'team' | 'solo' | 'raid'; teams: number; ids: number[]; kinds: BattleKind[]; sec: number; hideLast: boolean; title: string; fun: boolean; handicap: boolean; units?: string[]; boss?: 'cpu' | 'teacher'; level?: 'easy' | 'normal' | 'hard'; skin?: string | null; gim?: boolean }) {
   if (!supabase) return null
-  const { data, error } = await supabase.rpc('admin_battle_create', {
+  const base = {
     p_mode: o.mode,
     p_teams: o.teams,
     p_ids: o.ids,
@@ -184,7 +254,13 @@ export async function adminCreate(o: { subject: Subject; mode: 'team' | 'solo'; 
     p_fun: o.fun,
     p_handicap: o.handicap,
     p_units: o.units ?? [],
-  })
+  }
+  const r = await supabase.rpc('admin_battle_create', { ...base, p_boss: o.boss ?? 'cpu', p_level: o.level ?? 'normal', p_skin: o.skin ?? null, p_gim: o.gim ?? true })
+  if (!r.error) return r.data as string
+  if (!isMissingFn(r.error.message)) throw new Error(r.error.message)
+  // SQL がまだ古いとき：ボス戦は作れない。チーム戦・個人戦は前の形で作る
+  if (o.mode === 'raid') throw new Error('ボス戦を使うには、Supabase で supabase/battle.sql をもう一度実行してください')
+  const { data, error } = await supabase.rpc('admin_battle_create', base)
   if (error) throw new Error(error.message)
   return data as string
 }
@@ -199,13 +275,36 @@ export interface AnswerResult {
   shield_got?: boolean
   shield_used?: boolean
   shields?: number
+  /** ボス戦の弱点でダメージ2倍 */
+  weak?: boolean
 }
-export function sendAnswer(id: string, kind: BattleKind, correct: boolean): Promise<AnswerResult | null> {
+
+/** 記録用の問題文と答え（先生の「みんながつまずいた問題」に出す） */
+export function questionText(q: BQuestion): { q: string; a: string } {
+  const strip = (t: string) => t.replace(/\$/g, '').replace(/\\dfrac\{([^}]*)\}\{([^}]*)\}/g, '$1/$2').replace(/\\(times|div)/g, (_, x) => (x === 'times' ? '×' : '÷')).replace(/\\[a-z]+/g, '').replace(/[{}]/g, '')
+  const kind = KIND_INFO[q.kind]?.label ?? q.kind
+  if (q.word) return { q: `${kind}：${q.word.word}`, a: q.kind === 'spell' || q.kind === 'ja2en' ? q.word.word : q.answer }
+  if (q.calc) return { q: `${q.calc.text}${q.calc.ask ? ` ${q.calc.ask}` : ' ='}`, a: String(q.calc.answer) }
+  if (q.proof) return { q: strip(q.proof.prompt), a: q.proof.choices.find((c) => c.correct)?.label ?? '' }
+  if (q.mathq) return { q: strip(q.mathq.prompt), a: strip(q.answer) }
+  if (q.unitq) return { q: strip(q.unitq.prompt), a: strip(q.answer) }
+  if (q.geo) return { q: q.geo.prompt, a: q.answer }
+  return { q: kind, a: q.answer }
+}
+let oldAnswer = false
+export function sendAnswer(id: string, kind: BattleKind, correct: boolean, qa?: { q: string; a: string }): Promise<AnswerResult | null> {
   const p = queue.then(async () => {
     if (!supabase) return null
     for (let i = 0; i < 4; i++) {
-      const { data, error } = await supabase.rpc('battle_answer', { p_id: id, p_kind: kind, p_correct: correct })
+      const args = oldAnswer ? { p_id: id, p_kind: kind, p_correct: correct } : { p_id: id, p_kind: kind, p_correct: correct, p_q: qa?.q ?? null, p_a: qa?.a ?? null }
+      const { data, error } = await supabase.rpc('battle_answer', args)
       if (!error) return data as AnswerResult | null
+      // SQL がまだ古いときは、問題の記録なしで送り直す
+      if (!oldAnswer && isMissingFn(error.message)) {
+        oldAnswer = true
+        i--
+        continue
+      }
       await new Promise((r) => setTimeout(r, 800 * (i + 1)))
     }
     return null
@@ -330,14 +429,14 @@ export interface Rank {
 
 /** 個人戦は点数順。チーム戦は「答えた人の平均点」順（人数の差が出ないように） */
 export function ranking(b: Battle): Rank[] {
-  if (b.mode === 'solo') {
+  if (b.mode === 'solo' || b.mode === 'raid') {
     return b.players
       .map((p) => ({ key: p.user_id, avatar: p.avatar, name: playerName(p.email), score: p.score ?? 0, sub: p.answered != null ? `${p.correct}/${p.answered}問` : '', me: p.me }))
       .sort((a, c) => c.score - a.score)
   }
   const out: Rank[] = []
   for (let t = 0; t < b.teams; t++) {
-    const ms = b.players.filter((p) => p.team === t)
+    const ms = b.players.filter((p) => p.team === t && !p.teacher)
     const active = ms.filter((p) => (p.answered ?? 0) > 0)
     const base = active.length ? active : ms
     const avg = base.length ? base.reduce((s, p) => s + (p.score ?? 0), 0) / base.length : 0
@@ -391,6 +490,7 @@ export const AWARD_TITLE: Record<string, string> = {
   spurt: 'ラストスパート賞',
   first: '一番乗り賞',
   bigshot: 'ビッグショット賞',
+  lasthit: 'とどめ賞',
   lucky: 'ラッキー賞',
   shield: '鉄壁賞',
 }
@@ -400,7 +500,8 @@ export const AWARD_TITLE: Record<string, string> = {
  * 問題の種類の王・チームの柱は、その中でいちばんの人に。
  */
 export function awards(b: Battle): Award[] {
-  const ps = b.players.filter((p) => (p.answered ?? 0) > 0)
+  // 先生（いっしょに解いた場合）は表彰しない
+  const ps = b.players.filter((p) => (p.answered ?? 0) > 0 && !p.teacher)
   if (!ps.length) return []
   const count = new Map<string, number>()
   const out: Award[] = []
@@ -431,6 +532,9 @@ export function awards(b: Battle): Award[] {
     const up = (p: Player) => half.get(p.user_id)! - fin.get(p.user_id)!
     give('main', 'comeback', '折り返し地点から、いちばん順位を上げた人', up, (p) => `${half.get(p.user_id)}位 → ${fin.get(p.user_id)}位`, (p) => up(p) >= 2)
   }
+  // ---- ボス戦：とどめ ----
+  const lastEmail = b.raid?.last ?? b.raid_result?.last
+  if (b.mode === 'raid' && lastEmail) give('main', 'lasthit', 'ボスにとどめをさした人', (p) => (p.email === lastEmail ? 1 : 0), () => 'とどめ！', () => true, ps, false)
   // ---- とくべつ賞 ----
   give('special', 'firsthalf', '前半（折り返しまで）にいちばん点を取った人', (p) => p.half_score ?? 0, (p) => `前半 ${p.half_score}点`)
   give('special', 'spurt', '最後の30秒でいちばん点を取った人', (p) => st(p).last_pts ?? 0, (p) => `ラスト30秒で ${st(p).last_pts}点`)

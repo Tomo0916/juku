@@ -715,3 +715,86 @@ button.small { font-size: 0.8rem; padding: 6px 10px; }
 .pv-pair.hit { background: #ffd66b; border-color: #e0a800; }
 .pv-chip { min-width: 26px; height: 26px; display: grid; place-items: center; padding: 0 4px; border-radius: 7px; background: var(--surface); font-size: 0.8rem; font-weight: 700; }
 .pv-chip.ball { border-radius: 50%; width: 26px; padding: 0; border: 1px solid #999; color: #222; font-size: 0.65rem; }
+
+/* ---------- ボス戦・みんなの活躍・参加者の様子・演出 ---------- */
+.raid-board { border: 2px solid var(--line); border-radius: 16px; padding: 10px; margin: 8px 0; background: var(--surface); }
+.raid-board.big { padding: 18px; }
+.raid-board.rage { border-color: #e5484d; box-shadow: 0 0 0 3px rgba(229, 72, 77, 0.2); }
+.raid-board.shake { animation: raid-shake 0.45s; }
+@keyframes raid-shake { 0%, 100% { transform: translate(0); } 20% { transform: translate(-6px, 2px); } 40% { transform: translate(5px, -2px); } 60% { transform: translate(-4px, 1px); } 80% { transform: translate(3px, 0); } }
+.raid-boss { display: flex; gap: 12px; align-items: center; }
+.raid-boss-info { flex: 1; display: grid; gap: 6px; min-width: 0; }
+.raid-name { display: flex; gap: 8px; align-items: center; font-size: 1.05rem; }
+.raid-board.big .raid-name { font-size: 1.6rem; }
+.raid-rage { background: #e5484d; color: #fff; border-radius: 6px; padding: 0 6px; font-size: 0.8rem; }
+.boss-art { image-rendering: pixelated; flex: none; }
+.boss-art.lv-hard { filter: hue-rotate(-30deg) saturate(1.4) drop-shadow(0 0 6px rgba(229, 72, 77, 0.7)); }
+.boss-art.lv-easy { opacity: 0.85; }
+.boss-art.down { filter: grayscale(1); opacity: 0.5; transform: rotate(90deg); transition: transform 0.6s; }
+.raid-bar { position: relative; height: 18px; border-radius: 9px; background: var(--surface-2); overflow: hidden; display: flex; align-items: center; }
+.raid-board.big .raid-bar { height: 30px; border-radius: 15px; }
+.raid-bar > span { position: absolute; left: 0; top: 0; bottom: 0; background: #e5484d; transition: width 0.5s; }
+.raid-bar.party > span { background: #3fa34d; }
+.raid-bar.party > span.low { background: #f2a33a; }
+.raid-bar.party svg { position: relative; z-index: 1; margin-left: 6px; color: #fff; }
+.raid-bar em { position: relative; z-index: 1; font-style: normal; font-weight: 800; font-size: 0.8rem; margin-left: 8px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
+.raid-board.big .raid-bar em { font-size: 1.1rem; }
+.raid-tags { display: flex; gap: 6px; flex-wrap: wrap; font-size: 0.8rem; }
+.raid-board.big .raid-tags { font-size: 1.05rem; }
+.raid-weak { background: #fff1c2; color: #8a5a00; border: 1px solid #f2c94c; border-radius: 8px; padding: 1px 8px; }
+.raid-weak.small { font-size: 0.7rem; padding: 0 5px; }
+.raid-next { background: var(--surface-2); border-radius: 8px; padding: 1px 8px; display: inline-flex; gap: 4px; align-items: center; }
+.raid-next.big { background: #e5484d; color: #fff; animation: raid-blink 0.8s infinite; }
+@keyframes raid-blink { 50% { opacity: 0.6; } }
+.raid-log { list-style: none; padding: 0; margin: 8px 0 0; display: flex; gap: 8px; flex-wrap: wrap; font-size: 0.9rem; color: var(--ink-2); }
+.raid-log li.big { color: #e5484d; font-weight: 700; }
+.raid-result { display: flex; gap: 14px; align-items: center; border-radius: 16px; padding: 12px; margin: 10px 0; }
+.raid-result.win { background: #e8f7ea; border: 2px solid #3fa34d; }
+.raid-result.lose { background: #fdecec; border: 2px solid #e5484d; }
+.raid-result b { font-size: 1.2rem; }
+.raid-result.big b { font-size: 2rem; }
+.raid-skills { margin: 8px 0; }
+.raid-skills h4 { display: flex; gap: 6px; align-items: center; margin: 0 0 6px; }
+.raid-sk-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.raid-sk-grid button { display: grid; text-align: left; min-width: 120px; padding: 8px 12px; }
+.raid-sk-grid small { color: var(--ink-2); font-weight: 400; }
+.raid-sk-weak { display: flex; gap: 6px; align-items: stretch; }
+.raid-setup { display: grid; gap: 8px; margin-top: 8px; padding: 10px; border: 1px dashed var(--line); border-radius: 12px; }
+.boss-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.boss-pick button { display: grid; justify-items: center; gap: 2px; padding: 6px 8px; }
+.boss-pick button.on { outline: 3px solid var(--accent); }
+.host-ready-top { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.host-ready-top .host-big { flex: 1; min-width: 260px; }
+.join-qr { display: grid; justify-items: center; gap: 4px; background: #fff; padding: 8px; border-radius: 12px; border: 1px solid var(--line); }
+.join-qr small { font-size: 0.7rem; color: #555; word-break: break-all; max-width: 200px; text-align: center; }
+.host-boss-preview { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
+.host-two { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; align-items: start; }
+@media (max-width: 760px) { .host-two { grid-template-columns: 1fr; } }
+.feed { margin: 8px 0; }
+.feed h4 { margin: 0 0 4px; display: flex; gap: 4px; align-items: center; font-size: 0.85rem; color: var(--ink-2); }
+.feed ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 3px; }
+.feed li { display: flex; gap: 6px; align-items: center; font-size: 0.85rem; animation: feed-in 0.4s; }
+.feed.big li { font-size: 1.05rem; }
+.feed em { font-style: normal; font-weight: 800; color: var(--accent); }
+.feed-streak { display: inline-flex; align-items: center; color: #e07a1f; font-weight: 700; font-size: 0.8rem; }
+@keyframes feed-in { from { opacity: 0; transform: translateX(-8px); } }
+.watch { margin-top: 12px; }
+.watch-head { width: 100%; text-align: left; }
+.watch-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 6px; }
+.watch-table th, .watch-table td { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; }
+.watch-table tr.idle td { background: #fff4e5; color: #9a5b00; }
+.big-fx { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 50; font-size: clamp(1.8rem, 6vw, 4.5rem); font-weight: 900; color: #fff; background: rgba(30, 30, 30, 0.78); padding: 14px 34px; border-radius: 22px; pointer-events: none; text-align: center; animation: big-fx 1.8s forwards; }
+.big-fx.hot { background: rgba(224, 122, 31, 0.92); }
+.big-fx.danger { background: rgba(229, 72, 77, 0.92); }
+.big-fx.good { background: rgba(63, 163, 77, 0.92); }
+@keyframes big-fx { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); } 20% { transform: translate(-50%, -50%) scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .raid-board.shake, .big-fx, .feed li { animation: none; } }
+.weak-now { background: #fff1c2; color: #8a5a00; text-align: center; border-radius: 10px; padding: 3px; font-weight: 700; margin: 4px 0; }
+.battle-stats { margin-top: 16px; }
+.miss-list { display: grid; gap: 8px; padding-left: 1.2em; }
+.miss-list li { display: grid; gap: 2px; }
+.miss-list b { font-size: 1.1rem; }
+.raid-sk-grid button, .raid-sk-weak select { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; box-shadow: 0 1px 0 var(--line); }
+.raid-sk-grid button:not(:disabled):hover { border-color: var(--accent); }
+.raid-sk-grid button:disabled { opacity: 0.55; }
+.raid-sk-weak select { padding: 6px 8px; font-size: 0.9rem; }

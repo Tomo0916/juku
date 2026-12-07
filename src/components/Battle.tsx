@@ -24,7 +24,10 @@ import {
   teamName,
   playerName,
   SUBJECT_LABEL,
+  questionText,
+  raidCheck,
 } from '../battle'
+import { FeedList, RaidBoard, RaidResult } from './BattleRaid'
 import { record } from '../progress'
 import { normalize, meaningText, posText } from '../quiz'
 import { playWord, prefetchWords, stopSpeaking } from '../speech'
@@ -46,6 +49,8 @@ export function Battle({ id, words, onExit, onPractice }: { id: string; words: W
   const [err, setErr] = useState('')
   const [, tick] = useState(0)
   const [wrong, setWrong] = useState<number[]>([])
+  // 振り返り：まちがえた問題（英単語以外も）
+  const [missed, setMissed] = useState<{ q: string; a: string }[]>([])
   const byId = useMemo(() => new Map(words.map((w) => [w.id, w])), [words])
 
   // 参加して、そのあとは数秒ごとに様子を聞く
@@ -84,6 +89,10 @@ export function Battle({ id, words, onExit, onPractice }: { id: string; words: W
     const t = setInterval(() => tick((n) => n + 1), 250)
     return () => clearInterval(t)
   }, [])
+  // ボス戦：クラスのHPが0になったら決着を記録してもらう（先生の画面が閉じていても終わるように）
+  useEffect(() => {
+    if (b?.mode === 'raid' && phase === 'run' && b.raid && b.raid.party <= 0 && b.raid.win == null) void raidCheck(b.id)
+  }, [b, phase])
 
   const range = useMemo(() => (b ? b.word_ids.map((i) => byId.get(i)).filter((w): w is Word => !!w) : []), [b?.id, byId]) // eslint-disable-line react-hooks/exhaustive-deps
   // 聞き取りがあるときは、音声を先に読み込んでおく
@@ -112,8 +121,8 @@ export function Battle({ id, words, onExit, onPractice }: { id: string; words: W
       </div>
       {err && <p className="error fine">通信がうまくいっていません：{err}</p>}
       {(phase === 'ready' || phase === 'countdown') && <Lobby b={b} onStart={() => void roomStart(b.id).then((v) => v && setB(v)).catch((e: Error) => setErr(e.message))} onClose={() => void roomClose(b.id).then(onExit)} />}
-      {phase === 'run' && (b.subject !== 'english' || range.length > 0) && <Play b={b} range={range} pool={words} myTeam={me?.team ?? 0} onWrong={(i) => setWrong((ws) => (ws.includes(i) ? ws : [...ws, i]))} />}
-      {(phase === 'done' || phase === 'closed') && <Result b={b} final={final || phase === 'closed'} byId={byId} wrongIds={wrong} onPractice={onPractice} />}
+      {phase === 'run' && (b.subject !== 'english' || range.length > 0) && <Play b={b} range={range} pool={words} myTeam={me?.team ?? 0} onWrong={(i) => setWrong((ws) => (ws.includes(i) ? ws : [...ws, i]))} onMiss={(m) => setMissed((xs) => (xs.some((x) => x.q === m.q) ? xs : [...xs, m]))} />}
+      {(phase === 'done' || phase === 'closed') && <Result b={b} final={final || phase === 'closed'} byId={byId} wrongIds={wrong} missed={missed} onPractice={onPractice} />}
     </div>
   )
 }
@@ -182,6 +191,13 @@ function Lobby({ b, onStart, onClose }: { b: B; onStart: () => void; onClose: ()
         {b.fun !== false && <li>ときどき「ラッキー問題」（点数2倍）。最後の30秒は「ラストチャンス」（点数2倍）。5問連続正解で「シールド」がもらえ、ミスしても連続が切れません。</li>}
         {b.handicap && me?.mult != null && Number(me.mult) !== 1 && <li>ハンデ：あなたの得点は ×{Number(me.mult).toFixed(2)} になります。</li>}
         {b.mode === 'team' && <li>チームの順位は、メンバーの平均点で決まります。</li>}
+        {b.mode === 'raid' && (
+          <>
+            <li>ボス戦：クラス全員でボスをたおそう。正解の点がボスへのダメージになります。</li>
+            <li>まちがえるとクラスのHPが少しへります。ボスはときどき攻撃してきます（クラスのHPが0になると負け）。</li>
+            {b.gim !== false && <li>「弱点」の種類の問題はダメージ2倍。「必殺技」の予告が出たら、みんなでたくさん正解するとボスがひるみます。</li>}
+          </>
+        )}
         {b.hide_last && b.sec > 90 && <li>最後の1分は順位がひみつになります。</li>}
       </ul>
       <p className="fine">参加者 {b.players.length}人</p>
@@ -189,7 +205,7 @@ function Lobby({ b, onStart, onClose }: { b: B; onStart: () => void; onClose: ()
   )
 }
 
-function Play({ b, range, pool, myTeam, onWrong }: { b: B; range: Word[]; pool: Word[]; myTeam: number; onWrong: (id: number) => void }) {
+function Play({ b, range, pool, myTeam, onWrong, onMiss }: { b: B; range: Word[]; pool: Word[]; myTeam: number; onWrong: (id: number) => void; onMiss: (m: { q: string; a: string }) => void }) {
   const kinds = b.kinds.join(',')
   const subject = b.subject ?? 'english'
   const regionIdx = b.word_ids.join(',')
@@ -219,11 +235,13 @@ function Play({ b, range, pool, myTeam, onWrong }: { b: B; range: Word[]; pool: 
     setChosen(value)
     const shielded = !correct && b.fun !== false && shields > 0
     // 点数はサーバーが決める（ラッキー・ラストチャンス・ハンデがあるため）。表示は返事が来てから
-    void sendAnswer(b.id, q.kind, correct).then((r) => {
+    const qa = questionText(q)
+    if (!correct) onMiss(qa)
+    void sendAnswer(b.id, q.kind, correct, qa).then((r) => {
       if (!r) return
       setShields(r.shields ?? 0)
       if (r.add) setScore((x) => x + r.add)
-      const tags = [r.lucky && 'ラッキー！×2', r.last && 'ラストチャンス×2', r.shield_got && 'シールドGET', r.shield_used && 'シールドで守った！'].filter(Boolean)
+      const tags = [r.lucky && 'ラッキー！×2', r.last && 'ラストチャンス×2', r.shield_got && 'シールドGET', r.shield_used && 'シールドで守った！', r.weak && '弱点×2'].filter(Boolean)
       if (r.add || tags.length) setPop({ n: Date.now(), text: `${r.add ? `+${r.add}` : ''}${r.streak >= 3 && correct && r.streak % 3 === 0 ? `  ${r.streak}連続！` : ''}${tags.length ? `\n${tags.join(' ')}` : ''}`, lucky: !!r.lucky })
     })
     if (correct) {
@@ -266,7 +284,8 @@ function Play({ b, range, pool, myTeam, onWrong }: { b: B; range: Word[]; pool: 
           <Flame size={18} /> {streak}
         </div>
       </div>
-      <div className="hud-rank">
+      {b.mode === 'raid' && <RaidBoard b={b} />}
+      {b.mode !== 'raid' && <div className="hud-rank">
         {hidden ? (
           <span>最後の1分！ 順位はひみつ</span>
         ) : mine >= 0 ? (
@@ -275,7 +294,7 @@ function Play({ b, range, pool, myTeam, onWrong }: { b: B; range: Word[]; pool: 
             {b.mode === 'team' ? 'チーム' : '人'}中）
           </span>
         ) : null}
-      </div>
+      </div>}
       {isLastChance(b) && (
         <div className="last-chance">
           <Sparkles size={16} /> ラストチャンス！ 正解すると点数2倍
@@ -286,7 +305,9 @@ function Play({ b, range, pool, myTeam, onWrong }: { b: B; range: Word[]; pool: 
           {pop.text}
         </div>
       )}
+      {b.mode === 'raid' && b.raid?.weak === q.kind && <div className="weak-now">弱点の問題！ ダメージ2倍</div>}
       <BattleQuestion key={q.key} q={q} chosen={chosen} onAnswer={answer} />
+      <FeedList b={b} max={2} />
     </div>
   )
 }
@@ -475,7 +496,7 @@ function WordQuestion({ q, chosen, onAnswer }: { q: BQuestion; chosen: string | 
   )
 }
 
-function Result({ b, final, byId, wrongIds, onPractice }: { b: B; final: boolean; byId: Map<number, Word>; wrongIds: number[]; onPractice: (ids: number[]) => void }) {
+function Result({ b, final, byId, wrongIds, missed, onPractice }: { b: B; final: boolean; byId: Map<number, Word>; wrongIds: number[]; missed: { q: string; a: string }[]; onPractice: (ids: number[]) => void }) {
   const me = b.players.find((p) => p.me)
   const ranks = ranking(b)
   const pl = places(ranks)
@@ -498,8 +519,23 @@ function Result({ b, final, byId, wrongIds, onPractice }: { b: B; final: boolean
           )}
         </div>
       )}
+      {b.mode === 'raid' && <RaidResult b={b} />}
       <Awards b={b} />
       <RankList b={b} />
+      {missed.length > 0 && b.subject !== 'english' && (
+        <section className="b-wrong">
+          <h3>振り返り：まちがえた問題（{missed.length}問）</h3>
+          <ul>
+            {missed.slice(0, 30).map((m) => (
+              <li key={m.q}>
+                {m.q}
+                <br />
+                <b>答え：{m.a}</b>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {wrongIds.length > 0 && (
         <section className="b-wrong">
           <h3>まちがえた単語（{wrongIds.length}語）</h3>
