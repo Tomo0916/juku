@@ -798,3 +798,16 @@ button.small { font-size: 0.8rem; padding: 6px 10px; }
 .raid-sk-grid button:not(:disabled):hover { border-color: var(--accent); }
 .raid-sk-grid button:disabled { opacity: 0.55; }
 .raid-sk-weak select { padding: 6px 8px; font-size: 0.9rem; }
+
+/* ---------- 種類を選ぶバトル ---------- */
+.kind-pick { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 6px; scrollbar-width: thin; }
+.kind-pick button { flex: none; display: grid; gap: 1px; text-align: center; padding: 6px 10px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); min-width: 72px; box-shadow: none; }
+.kind-pick button b { font-size: 0.85rem; }
+.kind-pick button small { font-size: 0.72rem; color: var(--ink-2); }
+.kind-pick button.on { border-color: var(--accent); background: var(--accent-soft); }
+.kind-pick button.weak { box-shadow: 0 0 0 2px #f2c94c inset; }
+.wrong-wait { text-align: center; background: #fdecec; color: #b3261e; border-radius: 10px; padding: 6px; font-weight: 700; margin: 4px 0; }
+.skip-btn { display: block; margin: 8px auto 0; }
+.answer-line.retry { color: #b3261e; }
+.rv-mine { color: #b3261e; }
+.rv-model { color: #1f7a3a; }

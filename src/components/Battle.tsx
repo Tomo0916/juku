@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   type Battle as B,
   type BQuestion,
@@ -26,6 +26,12 @@ import {
   SUBJECT_LABEL,
   questionText,
   raidCheck,
+  pickableKinds,
+  isInputKind,
+  WRONG_WAIT_MS,
+  kindMul,
+  type AnswerResult,
+  type BattleKind,
 } from '../battle'
 import { FeedList, RaidBoard, RaidResult } from './BattleRaid'
 import { record } from '../progress'
@@ -50,7 +56,7 @@ export function Battle({ id, words, onExit, onPractice }: { id: string; words: W
   const [, tick] = useState(0)
   const [wrong, setWrong] = useState<number[]>([])
   // 振り返り：まちがえた問題（英単語以外も）
-  const [missed, setMissed] = useState<{ q: string; a: string }[]>([])
+  const [missed, setMissed] = useState<{ q: string; a: string; mine?: string }[]>([])
   const byId = useMemo(() => new Map(words.map((w) => [w.id, w])), [words])
 
   // 参加して、そのあとは数秒ごとに様子を聞く
@@ -190,6 +196,11 @@ function Lobby({ b, onStart, onClose }: { b: B; onStart: () => void; onClose: ()
         <li>3問続けて正解するたびに +{STREAK_BONUS}点。まちがえると1秒止まります。</li>
         {b.fun !== false && <li>ときどき「ラッキー問題」（点数2倍）。最後の30秒は「ラストチャンス」（点数2倍）。5問連続正解で「シールド」がもらえ、ミスしても連続が切れません。</li>}
         {b.handicap && me?.mult != null && Number(me.mult) !== 1 && <li>ハンデ：あなたの得点は ×{Number(me.mult).toFixed(2)} になります。</li>}
+        {b.pick && <li>問題の種類を選ぼう。むずかしい種類ほど高得点！ 4択は1回だけ（まちがえると8秒お休み）、計算・スペルは直してもう一度。「別の問題にする」で飛ばせます。</li>}
+        {b.bonus?.ch && <li>分野の倍率：むずかしい種類ほど点数に倍率がかかります。</li>}
+        {b.bonus?.speed && <li>スピード：早く正解するほどボーナス（最大で点数の半分）。</li>}
+        {b.bonus?.streak && <li>連続正解：3連続で +5、5連続で +10（まちがえる・飛ばすとリセット）。</li>}
+        {b.bonus?.last && <li>ラスト1分は得点2倍！</li>}
         {b.mode === 'team' && <li>チームの順位は、メンバーの平均点で決まります。</li>}
         {b.mode === 'raid' && (
           <>
@@ -205,7 +216,7 @@ function Lobby({ b, onStart, onClose }: { b: B; onStart: () => void; onClose: ()
   )
 }
 
-function Play({ b, range, pool, myTeam, onWrong, onMiss }: { b: B; range: Word[]; pool: Word[]; myTeam: number; onWrong: (id: number) => void; onMiss: (m: { q: string; a: string }) => void }) {
+function Play({ b, range, pool, myTeam, onWrong, onMiss }: { b: B; range: Word[]; pool: Word[]; myTeam: number; onWrong: (id: number) => void; onMiss: (m: { q: string; a: string; mine?: string }) => void }) {
   const kinds = b.kinds.join(',')
   const subject = b.subject ?? 'english'
   const regionIdx = b.word_ids.join(',')
@@ -216,44 +227,95 @@ function Play({ b, range, pool, myTeam, onWrong, onMiss }: { b: B; range: Word[]
     if (subject === 'social' || subject === 'science' || subject === 'japanese') return makeSocialStream(ks, regionIdx ? regionIdx.split(',').map(Number) : [], unitIds ? unitIds.split(',') : [])
     return makeQuestionStream(range, ks, pool)
   }, [subject, regionIdx, unitIds, range, kinds, pool])
-  const [q, setQ] = useState<BQuestion>(() => next())
+  // 生徒が問題の種類を選ぶ（SQLアプリのクイズバトルの形）
+  const pickMode = !!b.pick
+  const kindsCanPick = pickableKinds(b)
+  const [kind, setKind] = useState<BattleKind | undefined>(() => (pickMode ? kindsCanPick[0] : undefined))
+  const [q, setQ] = useState<BQuestion>(() => next(pickMode ? kindsCanPick[0] : undefined))
   const [chosen, setChosen] = useState<string | null>(null)
+  const shownAt = useRef(Date.now())
+  // 待っている間に別の問題へ移ったら、前の問題の「次へ」「直してもう一度」は無視する
+  const curKey = useRef(q.key)
+  curKey.current = q.key
+  const [retry, setRetry] = useState(0)
+  const [waitUntil, setWaitUntil] = useState(0)
   const [score, setScore] = useState(() => b.players.find((p) => p.me)?.score ?? 0)
   const [streak, setStreak] = useState(0)
   const [pop, setPop] = useState<{ n: number; text: string; lucky?: boolean } | null>(null)
   const answered = chosen != null
   const left = msLeft(b)
 
-  const goNext = useCallback(() => {
-    setChosen(null)
-    setQ(next())
-  }, [next])
+  const goNext = useCallback(
+    (k?: BattleKind) => {
+      setChosen(null)
+      setWaitUntil(0)
+      setQ(next(pickMode ? (k ?? kind) : undefined))
+      shownAt.current = Date.now()
+    },
+    [next, pickMode, kind],
+  )
+  /** 飛ばす（点は減らない。連続正解は 0 に） */
+  const skip = (k?: BattleKind) => {
+    const ms = Date.now() - shownAt.current
+    if (chosen == null && ms > 1200) {
+      void sendAnswer(b.id, q.kind, false, questionText(q), { ms, skip: true })
+      setStreak(0)
+    }
+    goNext(k)
+  }
 
   const [shields, setShields] = useState(() => b.players.find((p) => p.me)?.shields ?? 0)
   const answer = (value: string, correct: boolean) => {
     if (answered) return
     setChosen(value)
     const shielded = !correct && b.fun !== false && shields > 0
-    // 点数はサーバーが決める（ラッキー・ラストチャンス・ハンデがあるため）。表示は返事が来てから
+    // 点数はサーバーが決める（ラッキー・ラストチャンス・ハンデ・ボーナスがあるため）。表示は返事が来てから
     const qa = questionText(q)
-    if (!correct) onMiss(qa)
-    void sendAnswer(b.id, q.kind, correct, qa).then((r) => {
+    if (!correct) onMiss({ ...qa, mine: value })
+    void sendAnswer(b.id, q.kind, correct, qa, { ms: Date.now() - shownAt.current, ans: value }).then((r) => {
       if (!r) return
       setShields(r.shields ?? 0)
       if (r.add) setScore((x) => x + r.add)
-      const tags = [r.lucky && 'ラッキー！×2', r.last && 'ラストチャンス×2', r.shield_got && 'シールドGET', r.shield_used && 'シールドで守った！', r.weak && '弱点×2'].filter(Boolean)
-      if (r.add || tags.length) setPop({ n: Date.now(), text: `${r.add ? `+${r.add}` : ''}${r.streak >= 3 && correct && r.streak % 3 === 0 ? `  ${r.streak}連続！` : ''}${tags.length ? `\n${tags.join(' ')}` : ''}`, lucky: !!r.lucky })
+      const tags = [r.lucky && 'ラッキー！×2', r.last && (b.bonus?.last ? 'ラスト1分×2' : 'ラストチャンス×2'), r.shield_got && 'シールドGET', r.shield_used && 'シールドで守った！', r.weak && '弱点×2'].filter(Boolean)
+      if (r.add || tags.length) setPop({ n: Date.now(), text: `${r.add ? `+${r.add}` : ''}${popStreak(b, r, correct)}${chips(r)}${tags.length ? `\n${tags.join(' ')}` : ''}`, lucky: !!r.lucky })
     })
+    const k0 = q.key
+    const onSame = (f: () => void) => () => {
+      if (curKey.current === k0) f()
+    }
     if (correct) {
       setStreak((s) => s + 1)
-      setTimeout(goNext, 450)
+      setTimeout(onSame(() => goNext()), 450)
+    } else if (pickMode && isInputKind(q.kind)) {
+      // 入力の問題：直してもう一度（答えは見せない）
+      if (!shielded) setStreak(0)
+      if (q.word) {
+        record(q.word.id, false)
+        onWrong(q.word.id)
+      }
+      setTimeout(
+        onSame(() => {
+          setChosen(null)
+          setRetry((x) => x + 1)
+        }),
+        900,
+      )
+    } else if (pickMode) {
+      // 4択：1回だけ。まちがえたら正解を見せて 8 秒お休み
+      if (!shielded) setStreak(0)
+      if (q.word) {
+        record(q.word.id, false)
+        onWrong(q.word.id)
+      }
+      setWaitUntil(Date.now() + WRONG_WAIT_MS)
+      setTimeout(onSame(() => goNext()), WRONG_WAIT_MS)
     } else {
       if (!shielded) setStreak(0)
       if (q.word) {
         record(q.word.id, false) // まちがえた単語は「苦手」に入る
         onWrong(q.word.id)
       }
-      setTimeout(goNext, (shielded ? 300 : PENALTY_MS) + (q.proof ? 2600 : q.geo || q.unitq || q.mathq ? 1400 : 400))
+      setTimeout(onSame(() => goNext()), (shielded ? 300 : PENALTY_MS) + (q.proof ? 2600 : q.geo || q.unitq || q.mathq ? 1400 : 400))
     }
   }
 
@@ -305,15 +367,45 @@ function Play({ b, range, pool, myTeam, onWrong, onMiss }: { b: B; range: Word[]
           {pop.text}
         </div>
       )}
+      {pickMode && kindsCanPick.length > 0 && (
+        <div className="kind-pick" role="tablist" aria-label="問題の種類">
+          {kindsCanPick.map((k) => (
+            <button
+              key={k}
+              role="tab"
+              aria-selected={kind === k}
+              className={`${kind === k ? 'on' : ''} ${b.mode === 'raid' && b.raid?.weak === k ? 'weak' : ''}`}
+              disabled={waitUntil > Date.now()}
+              onClick={() => {
+                if (kind === k) return
+                setKind(k)
+                skip(k)
+              }}
+            >
+              <b>{KIND_INFO[k].label}</b>
+              <small>
+                {KIND_INFO[k].pts}点{b.bonus?.ch && kindMul(k) > 1 ? ` ×${kindMul(k)}` : ''}
+                {b.mode === 'raid' && b.raid?.weak === k ? ' 弱点×2' : ''}
+              </small>
+            </button>
+          ))}
+        </div>
+      )}
       {b.mode === 'raid' && b.raid?.weak === q.kind && <div className="weak-now">弱点の問題！ ダメージ2倍</div>}
-      <BattleQuestion key={q.key} q={q} chosen={chosen} onAnswer={answer} />
+      {waitUntil > Date.now() && <div className="wrong-wait">ざんねん！ 次の問題まで {Math.ceil((waitUntil - Date.now()) / 1000)}秒</div>}
+      <BattleQuestion key={`${q.key}-${retry}`} q={q} chosen={chosen} onAnswer={answer} retry={pickMode && isInputKind(q.kind)} />
+      {pickMode && chosen == null && (
+        <button className="ghost skip-btn" onClick={() => skip()}>
+          別の問題にする <small className="fine">（点数は減りません）</small>
+        </button>
+      )}
       <FeedList b={b} max={2} />
     </div>
   )
 }
 
-function BattleQuestion({ q, chosen, onAnswer }: { q: BQuestion; chosen: string | null; onAnswer: (v: string, ok: boolean) => void }) {
-  if (q.calc) return <CalcQuestion q={q} chosen={chosen} onAnswer={onAnswer} />
+function BattleQuestion({ q, chosen, onAnswer, retry }: { q: BQuestion; chosen: string | null; onAnswer: (v: string, ok: boolean) => void; retry?: boolean }) {
+  if (q.calc) return <CalcQuestion q={q} chosen={chosen} onAnswer={onAnswer} retry={retry} />
   if (q.proof) return <ProofQuestion q={q} chosen={chosen} onAnswer={onAnswer} />
   if (q.mathq)
     return (
@@ -342,7 +434,7 @@ function BattleQuestion({ q, chosen, onAnswer }: { q: BQuestion; chosen: string 
         <GeoQuestionView q={q.geo} chosen={chosen} onAnswer={(c) => onAnswer(c, c === q.answer)} />
       </div>
     )
-  return <WordQuestion q={q} chosen={chosen} onAnswer={onAnswer} />
+  return <WordQuestion q={q} chosen={chosen} onAnswer={onAnswer} retry={retry} />
 }
 
 function ProofQuestion({ q, chosen, onAnswer }: { q: BQuestion; chosen: string | null; onAnswer: (v: string, ok: boolean) => void }) {
@@ -371,7 +463,7 @@ function ProofQuestion({ q, chosen, onAnswer }: { q: BQuestion; chosen: string |
   )
 }
 
-function CalcQuestion({ q, chosen, onAnswer }: { q: BQuestion; chosen: string | null; onAnswer: (v: string, ok: boolean) => void }) {
+function CalcQuestion({ q, chosen, onAnswer, retry }: { q: BQuestion; chosen: string | null; onAnswer: (v: string, ok: boolean) => void; retry?: boolean }) {
   const [val, setVal] = useState('')
   const answered = chosen != null
   const right = answered && parseAnswer(val) === q.calc!.answer
@@ -381,7 +473,7 @@ function CalcQuestion({ q, chosen, onAnswer }: { q: BQuestion; chosen: string | 
         {KIND_INFO[q.kind].label} <span>{KIND_INFO[q.kind].pts}点</span>
       </div>
       <CalcPrompt q={q.calc!} val={val} shown={answered ? (right ? 'right' : 'wrong') : null} hideNote />
-      {answered && !right && <p className="answer-line">正解：<b>{q.calc!.answer}</b></p>}
+      {answered && !right && (retry ? <p className="answer-line retry">ちがいます。直してもう一度（「別の問題にする」もできます）</p> : <p className="answer-line">正解：<b>{q.calc!.answer}</b></p>)}
       <NumPad
         value={val}
         onChange={setVal}
@@ -396,7 +488,7 @@ function CalcQuestion({ q, chosen, onAnswer }: { q: BQuestion; chosen: string | 
   )
 }
 
-function WordQuestion({ q, chosen, onAnswer }: { q: BQuestion; chosen: string | null; onAnswer: (v: string, ok: boolean) => void }) {
+function WordQuestion({ q, chosen, onAnswer, retry }: { q: BQuestion; chosen: string | null; onAnswer: (v: string, ok: boolean) => void; retry?: boolean }) {
   const w = q.word!
   const answered = chosen != null
   const [val, setVal] = useState('')
@@ -463,11 +555,14 @@ function WordQuestion({ q, chosen, onAnswer }: { q: BQuestion; chosen: string | 
               placeholder="スペルを入力"
             />
           </label>
-          {answered && normalize(val) !== normalize(w.word) && (
-            <p className="answer-line" lang="en">
-              正解：<b>{w.word}</b>
-            </p>
-          )}
+          {answered && normalize(val) !== normalize(w.word) &&
+            (retry ? (
+              <p className="answer-line retry">ちがいます。直してもう一度（「別の問題にする」もできます）</p>
+            ) : (
+              <p className="answer-line" lang="en">
+                正解：<b>{w.word}</b>
+              </p>
+            ))}
           {!answered && (
             <div className="row">
               <button type="button" className="ghost" onClick={() => onAnswer('', false)}>
@@ -496,7 +591,7 @@ function WordQuestion({ q, chosen, onAnswer }: { q: BQuestion; chosen: string | 
   )
 }
 
-function Result({ b, final, byId, wrongIds, missed, onPractice }: { b: B; final: boolean; byId: Map<number, Word>; wrongIds: number[]; missed: { q: string; a: string }[]; onPractice: (ids: number[]) => void }) {
+function Result({ b, final, byId, wrongIds, missed, onPractice }: { b: B; final: boolean; byId: Map<number, Word>; wrongIds: number[]; missed: { q: string; a: string; mine?: string }[]; onPractice: (ids: number[]) => void }) {
   const me = b.players.find((p) => p.me)
   const ranks = ranking(b)
   const pl = places(ranks)
@@ -525,12 +620,19 @@ function Result({ b, final, byId, wrongIds, missed, onPractice }: { b: B; final:
       {missed.length > 0 && b.subject !== 'english' && (
         <section className="b-wrong">
           <h3>振り返り：まちがえた問題（{missed.length}問）</h3>
+          <p className="fine">自分の答えとお手本を見比べよう。</p>
           <ul>
             {missed.slice(0, 30).map((m) => (
               <li key={m.q}>
                 {m.q}
                 <br />
-                <b>答え：{m.a}</b>
+                {m.mine && (
+                  <>
+                    <span className="rv-mine">あなたの答え：{m.mine}</span>
+                    <br />
+                  </>
+                )}
+                <b className="rv-model">お手本：{m.a}</b>
               </li>
             ))}
           </ul>
@@ -559,3 +661,15 @@ function Result({ b, final, byId, wrongIds, missed, onPractice }: { b: B; final:
   )
 }
 
+
+/** 連続正解の表示（ボーナスの連続正解は 3・5 連続から、そうでなければ 3 の倍数ごと） */
+function popStreak(b: B, r: AnswerResult, correct: boolean) {
+  if (!correct || r.streak < 3) return ''
+  if (b.bonus?.streak || r.streak % 3 === 0) return `  ${r.streak}連続！`
+  return ''
+}
+/** 点の内訳（ボーナスがあるとき）：分野 ×1.2　スピード +6　3連続 +5 */
+function chips(r: AnswerResult) {
+  const xs = [r.mul && r.mul > 1 ? `分野×${r.mul}` : '', r.speed ? `スピード +${r.speed}` : '', r.sb ? `${r.streak}連続 +${r.sb}` : ''].filter(Boolean)
+  return xs.length ? `\n${xs.join('　')}` : ''
+}
