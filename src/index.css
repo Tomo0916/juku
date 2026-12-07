@@ -783,7 +783,7 @@ button.small { font-size: 0.8rem; padding: 6px 10px; }
 .watch-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 6px; }
 .watch-table th, .watch-table td { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; }
 .watch-table tr.idle td { background: #fff4e5; color: #9a5b00; }
-.big-fx { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 50; font-size: clamp(1.8rem, 6vw, 4.5rem); font-weight: 900; color: #fff; background: rgba(30, 30, 30, 0.78); padding: 14px 34px; border-radius: 22px; pointer-events: none; text-align: center; animation: big-fx 1.8s forwards; }
+.big-fx { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 50; font-size: clamp(1.8rem, 6vw, 4.5rem); font-weight: 900; color: #fff; background: rgba(30, 30, 30, 0.78); padding: 14px 34px; border-radius: 22px; pointer-events: none; width: max-content; max-width: 92vw; box-sizing: border-box; text-align: center; animation: big-fx 1.8s forwards; }
 .big-fx.hot { background: rgba(224, 122, 31, 0.92); }
 .big-fx.danger { background: rgba(229, 72, 77, 0.92); }
 .big-fx.good { background: rgba(63, 163, 77, 0.92); }
@@ -811,3 +811,7 @@ button.small { font-size: 0.8rem; padding: 6px 10px; }
 .answer-line.retry { color: #b3261e; }
 .rv-mine { color: #b3261e; }
 .rv-model { color: #1f7a3a; }
+.result-wait { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 24px 12px; background: var(--surface); border-radius: 16px; border: 2px solid var(--line); }
+.result-wait b { font-size: 1.4rem; }
+.publish-box { display: grid; justify-items: center; gap: 8px; text-align: center; margin: 12px 0; padding: 12px; border-radius: 14px; background: var(--accent-soft); }
+.battle-play .big-fx { font-size: clamp(1.2rem, 5.6vw, 2.6rem); padding: 12px 18px; }

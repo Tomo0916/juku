@@ -109,6 +109,8 @@ export interface Battle {
   /** ボーナス：分野の倍率・スピード・連続正解・ラスト1分×2 */
   bonus?: Bonus
   last_from?: string | null
+  /** false のあいだは結果発表の前（先生が「結果を生徒に見せる」まで、生徒には自分の点数だけ） */
+  published?: boolean
   teams: number
   word_ids: number[]
   /** 一問一答の単元 */
@@ -225,6 +227,10 @@ export const joinBattle = (id: string) => call('battle_join', { p_id: id })
 export const adminLatest = () => call('admin_battle_latest')
 export const adminStart = (id: string) => call('admin_battle_start', { p_id: id })
 export const adminFinish = (id: string) => call('admin_battle_finish', { p_id: id })
+export const adminExtend = (id: string, sec = 60) => call('admin_battle_extend', { p_id: id, p_sec: sec })
+export const adminPublish = (id: string) => call('admin_battle_publish', { p_id: id })
+/** 結果を見せたか（古い SQL のときは見せたことにする） */
+export const isPublished = (b: Battle) => !!b.room || b.published !== false
 export const adminMove = (id: string, user: string, team: number) => call('admin_battle_move', { p_id: id, p_user: user, p_team: team })
 export const adminAct = (id: string, k: string, v?: string) => call('admin_battle_act', { p_id: id, p_k: k, p_v: v ?? null })
 export const adminRebalance = (id: string) => call('admin_battle_rebalance', { p_id: id })
@@ -267,7 +273,7 @@ export async function adminFinalize(id: string) {
   if (!supabase) return
   await supabase.rpc('admin_battle_finalize', { p_id: id })
 }
-export async function adminCreate(o: { subject: Subject; mode: 'team' | 'solo' | 'raid'; teams: number; ids: number[]; kinds: BattleKind[]; sec: number; hideLast: boolean; title: string; fun: boolean; handicap: boolean; units?: string[]; boss?: 'cpu' | 'teacher'; level?: 'easy' | 'normal' | 'hard'; skin?: string | null; gim?: boolean; pick?: boolean; bonus?: Bonus }) {
+export async function adminCreate(o: { subject: Subject; mode: 'team' | 'solo' | 'raid'; teams: number; ids: number[]; kinds: BattleKind[]; sec: number; hideLast: boolean; title: string; fun: boolean; handicap: boolean; units?: string[]; boss?: 'cpu' | 'teacher'; level?: 'easy' | 'normal' | 'hard'; skin?: string | null; gim?: boolean; pick?: boolean; bonus?: Bonus; hold?: boolean }) {
   if (!supabase) return null
   const base = {
     p_mode: o.mode,
@@ -283,6 +289,9 @@ export async function adminCreate(o: { subject: Subject; mode: 'team' | 'solo' |
     p_units: o.units ?? [],
   }
   const raid = { p_boss: o.boss ?? 'cpu', p_level: o.level ?? 'normal', p_skin: o.skin ?? null, p_gim: o.gim ?? true }
+  const rh = await supabase.rpc('admin_battle_create', { ...base, ...raid, p_pick: !!o.pick, p_bonus: o.bonus ?? {}, p_hold: !!o.hold })
+  if (!rh.error) return rh.data as string
+  if (!isMissingFn(rh.error.message)) throw new Error(rh.error.message)
   const r0 = await supabase.rpc('admin_battle_create', { ...base, ...raid, p_pick: !!o.pick, p_bonus: o.bonus ?? {} })
   if (!r0.error) return r0.data as string
   if (!isMissingFn(r0.error.message)) throw new Error(r0.error.message)

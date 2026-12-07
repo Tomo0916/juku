@@ -11,6 +11,7 @@ import {
   STREAK_BONUS,
   fetchBattle,
   isHiddenNow,
+  isPublished,
   isLastChance,
   joinBattle,
   livePhase,
@@ -33,7 +34,8 @@ import {
   type AnswerResult,
   type BattleKind,
 } from '../battle'
-import { FeedList, RaidBoard, RaidResult } from './BattleRaid'
+import { BigFx, FeedList, RaidBoard, RaidResult } from './BattleRaid'
+import { sfx } from '../fx/sound'
 import { record } from '../progress'
 import { normalize, meaningText, posText } from '../quiz'
 import { playWord, prefetchWords, stopSpeaking } from '../speech'
@@ -74,6 +76,7 @@ export function Battle({ id, words, onExit, onPractice }: { id: string; words: W
     void load(true)
   }, [load])
   const phase = b ? livePhase(b) : null
+  const pub = b ? isPublished(b) : true
   // 表彰が記録されたら、自分のトロフィーの数を読み直す
   useEffect(() => {
     if (!final) return
@@ -85,12 +88,17 @@ export function Battle({ id, words, onExit, onPractice }: { id: string; words: W
     // 終わったら、答えが全部届くのを待ってから最後に1回だけ聞く
     if (phase === 'done') {
       if (final) return
-      const t = setTimeout(() => void load().then(() => setFinal(true)), 3500)
+      // 先生が「結果を生徒に見せる」を押すまでは、待ちながら聞き続ける
+      if (!pub) {
+        const t = setInterval(() => document.visibilityState === 'visible' && void load(), 3000)
+        return () => clearInterval(t)
+      }
+      const t = setTimeout(() => void load().then(() => setFinal(true)), b && msLeft(b) < -4000 ? 0 : 3500)
       return () => clearTimeout(t)
     }
     const t = setInterval(() => document.visibilityState === 'visible' && void load(), phase === 'run' ? 3000 : 2000)
     return () => clearInterval(t)
-  }, [phase, load, final])
+  }, [phase, load, final, pub]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const t = setInterval(() => tick((n) => n + 1), 250)
     return () => clearInterval(t)
@@ -328,9 +336,11 @@ function Play({ b, range, pool, myTeam, onWrong, onMiss }: { b: B; range: Word[]
   const ranks = ranking(b)
   const pl = places(ranks)
   const mine = ranks.findIndex((r) => (b.mode === 'team' ? r.team === myTeam : r.me))
+  const fx = useRivalFx(b, myTeam)
 
   return (
     <div className="battle-play">
+      <BigFx fx={fx} />
       <div className="battle-hud">
         <div className={`hud-time ${left < 10_000 ? 'hurry' : ''}`}>{mmss(left)}</div>
         <div className="hud-score">
@@ -597,6 +607,43 @@ function Result({ b, final, byId, wrongIds, missed, onPractice }: { b: B; final:
   const pl = places(ranks)
   const mine = ranks.findIndex((r) => (b.mode === 'team' ? r.team === me?.team : r.me))
 
+  const review = missed.length > 0 && b.subject !== 'english' && (
+    <section className="b-wrong">
+      <h3>振り返り：まちがえた問題（{missed.length}問）</h3>
+      <p className="fine">自分の答えとお手本を見比べよう。</p>
+      <ul>
+        {missed.slice(0, 30).map((m) => (
+          <li key={m.q}>
+            {m.q}
+            <br />
+            {m.mine && (
+              <>
+                <span className="rv-mine">あなたの答え：{m.mine}</span>
+                <br />
+              </>
+            )}
+            <b className="rv-model">お手本：{m.a}</b>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+  if (!isPublished(b))
+    return (
+      <div className="battle-result">
+        <div className="result-wait">
+          <Trophy size={36} />
+          <b>おつかれさま！</b>
+          <p>結果発表を待っています。先生の画面を見てね。</p>
+          {me && (
+            <p className="fine">
+              あなたの点数 {me.score}点 ・ 正解 {me.correct}/{me.answered}問 ・ 最高 {me.best_streak}連続
+            </p>
+          )}
+        </div>
+        {review}
+      </div>
+    )
   if (!final) return <div className="battle-count small">集計中…</div>
   return (
     <div className="battle-result">
@@ -617,27 +664,7 @@ function Result({ b, final, byId, wrongIds, missed, onPractice }: { b: B; final:
       {b.mode === 'raid' && <RaidResult b={b} />}
       <Awards b={b} />
       <RankList b={b} />
-      {missed.length > 0 && b.subject !== 'english' && (
-        <section className="b-wrong">
-          <h3>振り返り：まちがえた問題（{missed.length}問）</h3>
-          <p className="fine">自分の答えとお手本を見比べよう。</p>
-          <ul>
-            {missed.slice(0, 30).map((m) => (
-              <li key={m.q}>
-                {m.q}
-                <br />
-                {m.mine && (
-                  <>
-                    <span className="rv-mine">あなたの答え：{m.mine}</span>
-                    <br />
-                  </>
-                )}
-                <b className="rv-model">お手本：{m.a}</b>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {review}
       {wrongIds.length > 0 && (
         <section className="b-wrong">
           <h3>まちがえた単語（{wrongIds.length}語）</h3>
@@ -672,4 +699,62 @@ function popStreak(b: B, r: AnswerResult, correct: boolean) {
 function chips(r: AnswerResult) {
   const xs = [r.mul && r.mul > 1 ? `分野×${r.mul}` : '', r.speed ? `スピード +${r.speed}` : '', r.sb ? `${r.streak}連続 +${r.sb}` : ''].filter(Boolean)
   return xs.length ? `\n${xs.join('　')}` : ''
+}
+
+/**
+ * ドキドキの演出（SQLアプリのバトルと同じ）：抜かれた・逆転・猛攻・迫ってきた。
+ * 前に聞いた順位と比べて出す。最後の1分で順位がひみつのときは出さない
+ */
+const CLOSE_GAP = { team: 10, solo: 30 }
+const SURGE = { team: 15, solo: 60 }
+function useRivalFx(b: B, myTeam: number) {
+  const [fx, setFx] = useState<{ key: number; text: string; tone?: string } | null>(null)
+  const prev = useRef<{ at: string; list: { key: string; name: string; score: number; me: boolean }[]; last: boolean } | null>(null)
+  const closeShown = useRef<Record<string, number>>({})
+  const stamp = `${b.id}:${b.now}`
+  useEffect(() => {
+    if (b.mode === 'raid') return
+    const show = (text: string, tone?: string) => setFx({ key: Date.now() + Math.random(), text, tone })
+    const lastOn = isLastChance(b) && !!b.bonus?.last
+    const list = isHiddenNow(b)
+      ? null
+      : ranking(b).map((r) => ({ key: r.key, name: r.name, score: r.score, me: b.mode === 'team' ? r.team === myTeam : !!r.me }))
+    const p = prev.current
+    prev.current = { at: stamp, list: list ?? [], last: lastOn }
+    if (!p) return
+    if (lastOn && !p.last) {
+      sfx.lastMinute()
+      return show('ラスト1分！ 得点2倍！', 'hot')
+    }
+    if (!list || !p.list.length) return
+    const me = list.find((x) => x.me)
+    const meBefore = p.list.find((x) => x.me)
+    if (!me || !meBefore) return
+    const before = (k: string) => p.list.find((x) => x.key === k)?.score ?? 0
+    const rank = (l: typeof list, k: string) => 1 + l.filter((x) => x.score > (l.find((y) => y.key === k)?.score ?? 0)).length
+    const was = rank(p.list, me.key)
+    const is = rank(list, me.key)
+    const team = b.mode === 'team'
+    const passer = list.find((x) => !x.me && x.score > me.score && before(x.key) <= meBefore.score)
+    if (is > was && passer) {
+      sfx.overtake()
+      return show(`${passer.name}に抜かれた！`, 'danger')
+    }
+    if (is < was && is === 1) {
+      sfx.overtake()
+      return show('逆転！ トップに立った！', 'good')
+    }
+    if (team) {
+      const surge = list.find((x) => !x.me && x.score - before(x.key) >= SURGE.team)
+      if (surge) return show(`${surge.name}の猛攻！`, 'hot')
+    }
+    const gap = team ? CLOSE_GAP.team : CLOSE_GAP.solo
+    const close = list.find((x) => !x.me && x.score < me.score && me.score - x.score <= gap && x.score > before(x.key))
+    const now = Date.now()
+    if (close && now - (closeShown.current[close.key] ?? 0) > 20000) {
+      closeShown.current[close.key] = now
+      show(`⚠ ${close.name}が迫ってきた！`, 'hot')
+    }
+  }, [stamp]) // eslint-disable-line react-hooks/exhaustive-deps
+  return fx
 }

@@ -258,3 +258,21 @@ export const VolumeX = (p: IconProps) => (
     <line x1="16" x2="22" y1="9" y2="15" />
   </svg>
 )
+
+export const Plus = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M5 12h14" /><path d="M12 5v14" />
+  </svg>
+)
+
+export const RotateCcw = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" />
+  </svg>
+)
+
+export const Megaphone = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="m3 11 18-5v12L3 14v-3z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
+  </svg>
+)
