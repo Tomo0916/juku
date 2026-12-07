@@ -106,13 +106,17 @@ begin
   update public.join_requests set status = 'rejected' where lower(email) = lower(p_email);
 end $$;
 
+-- 先生が決めた名前（固定の名前）。あるときは、アプリのどこでもこの名前を出す（ログインのニックネームは変わらない）
+alter table public.allowed_users add column if not exists display_name text;
+
+drop function if exists public.admin_list_members();
 create or replace function public.admin_list_members()
-returns table (email text, note text, is_admin boolean, created_at timestamptz, last_sign_in_at timestamptz, registered boolean)
+returns table (email text, note text, is_admin boolean, created_at timestamptz, last_sign_in_at timestamptz, registered boolean, display_name text)
 language plpgsql stable security definer set search_path = public as $$
 begin
   if not public.is_admin() then raise exception '講師のみ'; end if;
   return query
-    select a.email, a.note, a.is_admin, a.created_at, u.last_sign_in_at, (u.id is not null)
+    select a.email, a.note, a.is_admin, a.created_at, u.last_sign_in_at, (u.id is not null), a.display_name
     from public.allowed_users a
     left join auth.users u on lower(u.email) = lower(a.email)
     order by a.created_at desc;
@@ -174,3 +178,26 @@ grant execute on function public.admin_reset_password(text, text) to authenticat
 
 -- ---------- 自分を講師（管理者）にする（メールアドレスを書き換えてこの1行を Run） ----------
 -- update public.allowed_users set is_admin = true where lower(email) = lower('あなたのメールアドレス');
+
+-- 先生が決めた名前の一覧（メンバーならだれでも読める。ランキングなどの表示に使う）
+create or replace function public.member_names()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select case when public.is_allowed() then
+    coalesce((select jsonb_object_agg(lower(email), display_name) from public.allowed_users where coalesce(display_name, '') <> ''), '{}'::jsonb)
+  else '{}'::jsonb end;
+$$;
+
+-- 講師：生徒の名前を決める・変える（空にすると、ログインのニックネームに戻る）
+create or replace function public.admin_set_name(p_email text, p_name text)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  v_name text := nullif(btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g')), '');
+begin
+  if not public.is_admin() then raise exception '講師のみ'; end if;
+  if v_name is not null and char_length(v_name) > 20 then raise exception '名前は20文字までにしてください'; end if;
+  if v_name is not null and exists (select 1 from public.allowed_users where lower(display_name) = lower(v_name) and lower(email) <> lower(p_email)) then
+    raise exception '「%」はほかの人に使っています', v_name;
+  end if;
+  update public.allowed_users set display_name = v_name where lower(email) = lower(p_email);
+  if not found then raise exception 'メンバーが見つかりません'; end if;
+end $$;

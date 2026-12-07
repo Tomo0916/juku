@@ -28,8 +28,24 @@ export function toAuthEmail(input: string) {
   return isEmailInput(input) ? input.trim().toLowerCase() : `n-${toHex(normalizeNick(input))}@${NICK_DOMAIN}`
 }
 
-/** Supabase のメールアドレス → 画面に出す名前（ニックネームなら元に戻す） */
+/**
+ * 先生が決めた名前（固定の名前）。メールアドレス（小文字）→ 名前。
+ * あるときは、アプリのどこでもこの名前を出す（ログインのニックネームは変わらない）
+ */
+const fixedNames = new Map<string, string>()
+export function setFixedNames(o: Record<string, string>) {
+  fixedNames.clear()
+  for (const [k, v] of Object.entries(o)) if (v) fixedNames.set(k.toLowerCase(), v)
+}
+export const fixedName = (email: string | null | undefined) => (email ? fixedNames.get(email.toLowerCase()) : undefined)
+
+/** Supabase のメールアドレス → 画面に出す名前（先生が決めた名前があればそれ。ニックネームなら元に戻す） */
 export function displayName(email: string | null | undefined) {
+  if (!email) return ''
+  return fixedName(email) ?? loginName(email)
+}
+/** ログインに使う名前（ニックネームかメールアドレス） */
+export function loginName(email: string | null | undefined) {
   if (!email) return ''
   const m = email.toLowerCase().match(new RegExp(`^n-([0-9a-f]+)@${NICK_DOMAIN.replace(/\./g, '\\.')}$`))
   return m ? fromHex(m[1]) : email

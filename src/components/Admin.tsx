@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
-import { displayName, isNickAccount, toAuthEmail } from '../account'
+import { displayName, isNickAccount, loginName, toAuthEmail } from '../account'
+import { loadFixedNames } from '../names'
 import { supabase } from '../supabase'
 import type { Word } from '../types'
 import { AdminReports } from './AdminReports'
 import { ArrowLeft, ChevronRight, ClipboardList, Play, Square, Swords } from '../icons'
 
 type Request = { email: string; status: 'pending' | 'rejected'; created_at: string }
-type Member = { email: string; note: string | null; is_admin: boolean; created_at: string; last_sign_in_at: string | null; registered: boolean }
+type Member = { email: string; note: string | null; is_admin: boolean; created_at: string; last_sign_in_at: string | null; registered: boolean; display_name?: string | null }
 
 const day = (s: string | null) => (s ? new Date(s).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' }) : '')
 const time = (s: string) => new Date(s).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -40,6 +41,9 @@ export function Admin({ me, words, onBack, onBattle, onRecords }: { me: string; 
   const [newEmail, setNewEmail] = useState('')
   const [newNote, setNewNote] = useState('')
   const [showMembers, setShowMembers] = useState(false)
+  // 名前を決めている生徒（メールアドレス）と、入力中の名前
+  const [naming, setNaming] = useState<string | null>(null)
+  const [nameDraft, setNameDraft] = useState('')
 
   const load = useCallback(async () => {
     if (!supabase) return
@@ -245,13 +249,61 @@ export function Admin({ me, words, onBack, onBattle, onRecords }: { me: string; 
               {members?.map((m) => (
                 <li key={m.email}>
                   <div className="row">
-                    <b className="email">{displayName(m.email)}</b>
+                    <b className="email">{m.display_name || loginName(m.email)}</b>
+                    {m.display_name && <span className="badge fixed">名前固定</span>}
                     {m.is_admin && <span className="badge">講師</span>}
                     {!m.registered && <span className="badge warn">未登録</span>}
                   </div>
+                  {m.display_name && <div className="fine">ログインの{isNickAccount(m.email) ? 'ニックネーム' : 'メールアドレス'}：{loginName(m.email)}</div>}
+                  {naming === m.email ? (
+                    <form
+                      className="row name-edit"
+                      onSubmit={async (e) => {
+                        e.preventDefault()
+                        if (await run(sb.rpc('admin_set_name', { p_email: m.email, p_name: nameDraft }))) {
+                          setNaming(null)
+                          void loadFixedNames()
+                        }
+                      }}
+                    >
+                      <input autoFocus value={nameDraft} maxLength={20} placeholder="例：山田 太郎" onChange={(e) => setNameDraft(e.target.value)} aria-label="表示する名前" />
+                      <button className="primary small" disabled={busy}>
+                        保存
+                      </button>
+                      <button type="button" className="ghost small" onClick={() => setNaming(null)}>
+                        やめる
+                      </button>
+                    </form>
+                  ) : null}
                   <div className="fine">
                     {m.note && `${m.note}・`}
                     {m.last_sign_in_at ? `最終ログイン ${day(m.last_sign_in_at)}` : 'まだログインしていません'}
+                  </div>
+                  <div className="row">
+                    {naming !== m.email && (
+                      <button
+                        className="ghost"
+                        disabled={busy}
+                        onClick={() => {
+                          setNaming(m.email)
+                          setNameDraft(m.display_name ?? '')
+                        }}
+                      >
+                        {m.display_name ? '名前を変える' : '名前を固定する'}
+                      </button>
+                    )}
+                    {m.display_name && naming !== m.email && (
+                      <button
+                        className="ghost"
+                        disabled={busy}
+                        onClick={async () => {
+                          if (!window.confirm(`${m.display_name} の名前の固定を外して、ログインの名前「${loginName(m.email)}」に戻しますか？`)) return
+                          if (await run(sb.rpc('admin_set_name', { p_email: m.email, p_name: '' }))) void loadFixedNames()
+                        }}
+                      >
+                        固定を外す
+                      </button>
+                    )}
                   </div>
                   {m.email.toLowerCase() !== me.toLowerCase() && (
                     <div className="row">

@@ -1,5 +1,5 @@
 /** 単語バトル：サーバーとのやりとりと、問題・順位の計算 */
-import { displayName, isNickAccount } from './account'
+import { displayName, fixedName, isNickAccount } from './account'
 import { meaningText, pickDistractors, shuffle, supports } from './quiz'
 import { supabase } from './supabase'
 import type { Word } from './types'
@@ -217,7 +217,7 @@ export const TEAM_NAMES = ['レッド', 'ブルー', 'グリーン', 'イエロ�
 export const teamName = (t: number) => `${TEAM_NAMES[t] ?? t + 1}チーム`
 
 /** ランキングに出す名前（メールアドレスで登録した人は @ の前だけ） */
-export const playerName = (email: string) => (isNickAccount(email) ? displayName(email) : email.split('@')[0])
+export const playerName = (email: string) => fixedName(email) ?? (isNickAccount(email) ? displayName(email) : email.split('@')[0])
 
 /** サーバーの時刻で見た「いま」（ミリ秒） */
 export const serverNow = (b: Battle) => Date.parse(b.now) + (Date.now() - b.at)

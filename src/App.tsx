@@ -26,6 +26,7 @@ import type { GeoKind, RegionKey } from './social/geo'
 import { AvatarPage } from './components/AvatarPage'
 import { Avatar } from './avatar/Avatar'
 import { loadProfile, useProfile } from './avatar/profile'
+import { loadFixedNames } from './names'
 import { BattleHost } from './components/BattleHost'
 import { BattleBanner } from './components/BattleParts'
 import { loadWords } from './data'
@@ -34,7 +35,7 @@ import { setVocab, shuffle, supports } from './quiz'
 import { setSettings, useSettings } from './settings'
 import { SaveAudio } from './components/SaveAudio'
 import { availableVoices, clearAudioCache, playWord } from './speech'
-import { displayName } from './account'
+import { fixedName, loginName } from './account'
 import { supabase } from './supabase'
 import type { Answer, Mode, Question, Word } from './types'
 import { ArrowLeft, Bell, ChevronRight, Settings, Users } from './icons'
@@ -203,6 +204,11 @@ export default function App() {
   const canLoad = !supabase || (!!session && !!member?.allowed)
   useEffect(() => {
     if (canLoad && supabase) void loadProfile()
+  }, [canLoad])
+  // 先生が決めた名前（読み込めたら画面を描き直す）
+  const [, setNamesTick] = useState(0)
+  useEffect(() => {
+    if (canLoad) void loadFixedNames().then(() => setNamesTick((n) => n + 1))
   }, [canLoad])
   useEffect(() => {
     if (!canLoad) return
@@ -426,7 +432,7 @@ export default function App() {
             )}
             {session && (
               <p className="fine">
-                ログイン中：{displayName(session.user.email)}
+                ログイン中：{loginName(session.user.email)}{fixedName(session.user.email) ? `（表示名：${fixedName(session.user.email)}）` : ''}
                 <button className="link" onClick={() => supabase?.auth.signOut()}>
                   ログアウト
                 </button>
