@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { displayName, isEmailInput, isNickAccount, nickProblem, toAuthEmail } from '../account'
+import { loginName, isEmailInput, isNickAccount, nickProblem, toAuthEmail } from '../account'
 import { supabase } from '../supabase'
 
 function Logo() {
@@ -147,7 +147,7 @@ export function WaitApproval({ email, onApproved }: { email: string; onApproved:
         <p className="wait-title">登録を受け付けました</p>
         <p>先生が登録を確認するので、お待ちください。</p>
         <p>承認されない場合は、先生に知らせてください。</p>
-        <p className="fine">登録した{isNickAccount(email) ? 'ニックネーム' : 'メールアドレス'}：{displayName(email)}</p>
+        <p className="fine">登録した{isNickAccount(email) ? 'ニックネーム' : 'メールアドレス'}：{loginName(email)}</p>
       </div>
       <button className="primary wide" disabled={checking} onClick={() => void check()}>
         {checking ? '確認中…' : '承認されたか確かめる'}

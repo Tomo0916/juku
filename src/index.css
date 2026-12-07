@@ -852,3 +852,6 @@ button.small { font-size: 0.8rem; padding: 6px 10px; }
 .boss-grid li small { font-size: 0.7rem; color: var(--ink-2); }
 .boss-grid li.unknown .boss-art { filter: brightness(0); opacity: 0.18; }
 .boss-grid li.won { border-color: #f2c94c; background: #fffaf0; }
+.badge.fixed { background: #e6f4ea; color: #1f7a3a; }
+.name-edit { gap: 6px; flex-wrap: wrap; margin: 4px 0; }
+.name-edit input { flex: 1; min-width: 140px; }
