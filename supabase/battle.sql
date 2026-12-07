@@ -84,6 +84,34 @@ create table if not exists public.battle_log (
 alter table public.battle_log enable row level security;
 create index if not exists battle_log_battle on public.battle_log (battle_id, at);
 
+-- ===== SQLアプリのクイズバトルのルール（2026-12-07） =====
+-- pick：生徒が問題の種類を選ぶ（false＝今までどおり自動でまぜる）
+-- bonus：{"ch": 分野の倍率, "speed": スピード, "streak": 連続正解（3連続+5・5連続+10）, "last": ラスト1分×2}
+alter table public.battles add column if not exists pick boolean not null default false;
+alter table public.battles add column if not exists bonus jsonb not null default '{}'::jsonb;
+alter table public.battles add column if not exists last_from timestamptz; -- ラスト1分の始まり（予定の終わり − 1分。のばしても動かない）
+alter table public.battle_log add column if not exists ms int;                 -- 問題が出てから答えるまで（ミリ秒）
+alter table public.battle_log add column if not exists skip boolean not null default false; -- 飛ばした
+alter table public.battle_log add column if not exists ans text;               -- 生徒の答え（振り返り・まちがいの例）
+
+-- 分野の倍率（むずかしい種類ほど高い）
+create or replace function public.battle_kind_mul(p_kind text)
+returns numeric language sql immutable as $$
+  select case
+    when p_kind in ('prob', 'pcond', 'preason', 'pcorr') then 1.5
+    when p_kind in ('spell', 'eq', 'signed', 'frac', 'expr', 'listen', 'gfact', 'qa') then 1.2
+    else 1 end::numeric;
+$$;
+-- スピードの基準（この時間で 0、すぐ答えるほど点数の半分まで）
+create or replace function public.battle_speed_ref(p_kind text)
+returns int language sql immutable as $$
+  select case
+    when p_kind in ('pcond', 'preason', 'pcorr', 'prob') then 40000
+    when p_kind in ('spell', 'eq', 'frac', 'expr', 'qa', 'gfact') then 25000
+    when p_kind in ('kuku') then 8000
+    else 15000 end;
+$$;
+
 -- 強さ（ハンデ用）。教科ごと。1000 がふつう
 create table if not exists public.ratings (
   user_id uuid not null,
@@ -337,6 +365,7 @@ begin
     'room', b.owner is not null, 'owner_me', b.owner = v_me, 'code', b.code, 'phase', v_phase, 'mode', b.mode, 'teams', b.teams,
     'word_ids', to_jsonb(b.word_ids), 'units', to_jsonb(b.units), 'kinds', to_jsonb(b.kinds), 'sec', b.sec, 'hide_last', b.hide_last, 'title', b.title,
     'start_at', b.start_at, 'end_at', b.end_at, 'now', now(), 'hidden', v_hidden,
+    'pick', b.pick, 'bonus', b.bonus, 'last_from', b.last_from,
     'boss', b.boss, 'level', b.level, 'skin', b.skin, 'gim', b.gim, 'acts', b.acts, 'raid_result', b.raid,
     'raid', case when b.mode = 'raid' and v_phase <> 'ready' then public.raid_state(b) end,
     'feed', case when v_hidden then '[]'::jsonb else b.feed end,
@@ -420,7 +449,9 @@ end $$;
 
 -- 生徒：1問答えるごとに呼ぶ。点数はサーバーで計算する（3問連続正解ごとに +5）
 drop function if exists public.battle_answer(uuid, text, boolean);
-create or replace function public.battle_answer(p_id uuid, p_kind text, p_correct boolean, p_q text default null, p_a text default null)
+drop function if exists public.battle_answer(uuid, text, boolean, text, text);
+create or replace function public.battle_answer(p_id uuid, p_kind text, p_correct boolean, p_q text default null, p_a text default null,
+  p_ms int default null, p_skip boolean default false, p_ans text default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   b public.battles;
@@ -432,6 +463,11 @@ declare
   v_used boolean := false;
   v_end_zone boolean;
   v_weak boolean := false;
+  v_base numeric;
+  v_speed int := 0;
+  v_sb int := 0;
+  v_mul numeric := 1;
+  v_last1 boolean := false;
 begin
   if not public.is_allowed() then raise exception 'メンバーのみ'; end if;
   select * into b from public.battles where id = p_id;
@@ -447,13 +483,33 @@ begin
   -- 折り返し地点の点数（大逆転賞に使う）
   if p.half_score is null and now() >= b.start_at + (b.end_at - b.start_at) / 2 then p.half_score := p.score; end if;
   v_end_zone := now() > b.end_at - interval '30 seconds';
+  -- 飛ばした：点も反撃もなし。連続正解は 0 に戻る（シールドは使わない）
+  if p_skip then
+    update public.battle_players set streak = 0, last_at = now() where battle_id = p_id and user_id = auth.uid();
+    insert into public.battle_log (battle_id, user_id, kind, ok, add, q, a, ms, skip)
+    values (p_id, auth.uid(), left(p_kind, 20), false, 0, left(p_q, 200), left(p_a, 100), p_ms, true);
+    return jsonb_build_object('add', 0, 'streak', 0, 'skip', true);
+  end if;
+  -- ラスト1分×2（ボーナス）：予定の終わり（のばす前）から1分
+  v_last1 := coalesce((b.bonus ->> 'last')::boolean, false) and now() > coalesce(b.last_from, b.end_at - interval '60 seconds');
   if p_correct then
     p.streak := p.streak + 1;
-    v_add := public.battle_points(p_kind) + case when p.streak % 3 = 0 then 5 else 0 end;
+    v_base := public.battle_points(p_kind);
+    if coalesce((b.bonus ->> 'ch')::boolean, false) then v_mul := public.battle_kind_mul(p_kind); v_base := v_base * v_mul; end if;
+    if coalesce((b.bonus ->> 'speed')::boolean, false) and p_ms is not null then
+      v_speed := round(v_base * 0.5 * greatest(0, 1 - greatest(p_ms, 0)::numeric / public.battle_speed_ref(p_kind)));
+    end if;
+    if coalesce((b.bonus ->> 'streak')::boolean, false) then
+      v_sb := case when p.streak >= 5 then 10 when p.streak >= 3 then 5 else 0 end;
+    else
+      v_sb := case when p.streak % 3 = 0 then 5 else 0 end;
+    end if;
+    v_add := round(v_base) + v_speed + v_sb;
+    if v_last1 then v_last := true; v_add := v_add * 2; end if;
     if b.fun then
-      -- ラッキー問題（10%で2倍）・ラストチャンス（最後の30秒は2倍）・5連続ごとにシールド
+      -- ラッキー問題（10%で2倍）・ラストチャンス（最後の30秒は2倍。ラスト1分×2のボーナスがあるときはそちら）・5連続ごとにシールド
       if random() < 0.1 then v_lucky := true; v_add := v_add * 2; p.lucky := p.lucky + 1; end if;
-      if v_end_zone then v_last := true; v_add := v_add * 2; end if;
+      if v_end_zone and not v_last1 then v_last := true; v_add := v_add * 2; end if;
       if p.streak % 5 = 0 and p.shields < 2 then v_got := true; p.shields := p.shields + 1; end if;
     end if;
     -- ボス戦：弱点の種類はダメージ2倍
@@ -483,8 +539,8 @@ begin
     kind_n = jsonb_set(kind_n, array[left(p_kind, 20)], to_jsonb(coalesce((kind_n ->> left(p_kind, 20))::int, 0) + 1)),
     last_at = now()
   where battle_id = p_id and user_id = auth.uid();
-  insert into public.battle_log (battle_id, user_id, kind, ok, add, q, a)
-  values (p_id, auth.uid(), left(p_kind, 20), p_correct, v_add, left(p_q, 200), left(p_a, 100));
+  insert into public.battle_log (battle_id, user_id, kind, ok, add, q, a, ms, ans)
+  values (p_id, auth.uid(), left(p_kind, 20), p_correct, v_add, left(p_q, 200), left(p_a, 100), p_ms, case when p_correct then null else left(p_ans, 100) end);
   -- みんなの活躍（最近の正解 8 件。最後の1分を隠す設定のときは、その間は出さない）
   if p_correct and not (b.hide_last and now() > b.end_at - interval '60 seconds') then
     update public.battles set feed = (
@@ -494,7 +550,8 @@ begin
     where id = p_id;
   end if;
   if b.mode = 'raid' then perform public.raid_check(p_id, auth.uid()); end if;
-  return jsonb_build_object('add', v_add, 'streak', p.streak, 'lucky', v_lucky, 'last', v_last, 'shield_got', v_got, 'shield_used', v_used, 'shields', p.shields, 'weak', v_weak);
+  return jsonb_build_object('add', v_add, 'streak', p.streak, 'lucky', v_lucky, 'last', v_last, 'shield_got', v_got, 'shield_used', v_used, 'shields', p.shields, 'weak', v_weak,
+    'base', round(coalesce(v_base, 0)), 'mul', v_mul, 'speed', v_speed, 'sb', v_sb);
 end $$;
 
 -- ---------- 講師用 ----------
@@ -502,8 +559,9 @@ drop function if exists public.admin_battle_create(text, int, int[], text[], int
 drop function if exists public.admin_battle_create(text, int, int[], text[], int, boolean, text, text);
 drop function if exists public.admin_battle_create(text, int, int[], text[], int, boolean, text, text, boolean, boolean);
 drop function if exists public.admin_battle_create(text, int, int[], text[], int, boolean, text, text, boolean, boolean, text[]);
+drop function if exists public.admin_battle_create(text, int, int[], text[], int, boolean, text, text, boolean, boolean, text[], text, text, text, boolean);
 create or replace function public.admin_battle_create(p_mode text, p_teams int, p_ids int[], p_kinds text[], p_sec int, p_hide_last boolean, p_title text, p_subject text default 'english', p_fun boolean default true, p_handicap boolean default false, p_units text[] default '{}',
-  p_boss text default 'cpu', p_level text default 'normal', p_skin text default null, p_gim boolean default true)
+  p_boss text default 'cpu', p_level text default 'normal', p_skin text default null, p_gim boolean default true, p_pick boolean default false, p_bonus jsonb default '{}')
 returns uuid language plpgsql security definer set search_path = public as $$
 declare
   v_id uuid;
@@ -512,9 +570,10 @@ begin
   if p_subject = 'english' and coalesce(array_length(p_ids, 1), 0) < 4 then raise exception '単語が少なすぎます'; end if;
   if coalesce(array_length(p_kinds, 1), 0) = 0 then raise exception '問題の種類を選んでください'; end if;
   update public.battles set status = 'closed' where status <> 'closed' and owner is null;
-  insert into public.battles (mode, teams, word_ids, kinds, sec, hide_last, title, subject, fun, handicap, units, boss, level, skin, gim)
+  insert into public.battles (mode, teams, word_ids, kinds, sec, hide_last, title, subject, fun, handicap, units, boss, level, skin, gim, pick, bonus)
   values (p_mode, p_teams, coalesce(p_ids, '{}'), p_kinds, p_sec, case when p_mode = 'raid' then false else p_hide_last end, p_title, coalesce(p_subject, 'english'), coalesce(p_fun, true), coalesce(p_handicap, false), coalesce(p_units, '{}'),
-    case when p_boss = 'teacher' then 'teacher' else 'cpu' end, case when p_level in ('easy', 'hard') then p_level else 'normal' end, left(p_skin, 20), coalesce(p_gim, true))
+    case when p_boss = 'teacher' then 'teacher' else 'cpu' end, case when p_level in ('easy', 'hard') then p_level else 'normal' end, left(p_skin, 20), coalesce(p_gim, true),
+    coalesce(p_pick, false), jsonb_build_object('ch', coalesce((p_bonus ->> 'ch')::boolean, false), 'speed', coalesce((p_bonus ->> 'speed')::boolean, false), 'streak', coalesce((p_bonus ->> 'streak')::boolean, false), 'last', coalesce((p_bonus ->> 'last')::boolean, false)))
   returning id into v_id;
   -- 古いバトル（1年より前）は消す（表彰の記録も一緒に消える）
   delete from public.battles where created_at < now() - interval '365 days';
@@ -527,7 +586,8 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 begin
   if not public.is_admin() then raise exception '講師のみ'; end if;
   update public.battles
-  set status = 'run', start_at = now() + interval '5 seconds', end_at = now() + interval '5 seconds' + make_interval(secs => sec)
+  set status = 'run', start_at = now() + interval '5 seconds', end_at = now() + interval '5 seconds' + make_interval(secs => sec),
+    last_from = now() + interval '5 seconds' + make_interval(secs => sec) - interval '60 seconds'
   where id = p_id and status = 'ready';
   -- ボス戦：参加者それぞれの「1分あたりの点」（最近5回。記録のない人はみんなの真ん中、だれもなければ 60）× 分 × 強さ
   update public.battles b set boss_hp = greatest(50, round(public.raid_target(b.level) * b.sec / 60.0 * (

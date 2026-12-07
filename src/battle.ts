@@ -104,6 +104,11 @@ export interface Battle {
   raid?: RaidState | null
   /** みんなの活躍（最近の正解） */
   feed?: FeedItem[]
+  /** 生徒が問題の種類を選ぶ（SQLアプリのクイズバトルの形） */
+  pick?: boolean
+  /** ボーナス：分野の倍率・スピード・連続正解・ラスト1分×2 */
+  bonus?: Bonus
+  last_from?: string | null
   teams: number
   word_ids: number[]
   /** 一問一答の単元 */
@@ -120,6 +125,23 @@ export interface Battle {
   /** 受け取ったときの端末の時刻（サーバーとの時計のずれを直すため） */
   at: number
 }
+
+export interface Bonus {
+  ch?: boolean
+  speed?: boolean
+  streak?: boolean
+  last?: boolean
+}
+export const BONUS_INFO: Record<keyof Bonus, { label: string; detail: string }> = {
+  ch: { label: '分野の倍率', detail: 'むずかしい種類ほど点数に倍率（確率・証明 ×1.5、スペル・方程式など ×1.2）' },
+  speed: { label: 'スピード', detail: '早く正解するほど +（最大で点数の半分）' },
+  streak: { label: '連続正解', detail: '3連続正解で +5、5連続で +10（まちがえる・飛ばすとリセット）' },
+  last: { label: 'ラスト1分×2', detail: '最後の1分は得点が2倍（ボス戦はダメージ2倍）' },
+}
+/** 分野の倍率（サーバーの battle_kind_mul と同じ） */
+export const kindMul = (k: BattleKind) => (['prob', 'pcond', 'preason', 'pcorr'].includes(k) ? 1.5 : ['spell', 'eq', 'signed', 'frac', 'expr', 'listen', 'gfact', 'qa'].includes(k) ? 1.2 : 1)
+/** 4択のまちがいのお休み（SQLアプリと同じ 8 秒） */
+export const WRONG_WAIT_MS = 8000
 
 export interface RaidState {
   max: number
@@ -181,7 +203,12 @@ export function livePhase(b: Battle): Phase {
 /** 最後の1分を隠す時間帯か */
 export const isHiddenNow = (b: Battle) => b.hide_last && livePhase(b) === 'run' && msLeft(b) <= 60_000
 /** ラストチャンス（最後の30秒は点数2倍）の時間帯か */
-export const isLastChance = (b: Battle) => b.fun !== false && livePhase(b) === 'run' && msLeft(b) <= 30_000
+/** ラスト×2 の時間か（ボーナスのラスト1分、またはゲーム要素のラスト30秒） */
+export const isLastChance = (b: Battle) => {
+  if (livePhase(b) !== 'run') return false
+  if (b.bonus?.last) return serverNow(b) >= (b.last_from ? new Date(b.last_from).getTime() : new Date(b.end_at ?? 0).getTime() - 60_000)
+  return b.fun !== false && msLeft(b) <= 30_000
+}
 
 const stamp = (data: unknown): Battle | null => (data ? { ...(data as Omit<Battle, 'at'>), at: Date.now() } : null)
 
@@ -240,7 +267,7 @@ export async function adminFinalize(id: string) {
   if (!supabase) return
   await supabase.rpc('admin_battle_finalize', { p_id: id })
 }
-export async function adminCreate(o: { subject: Subject; mode: 'team' | 'solo' | 'raid'; teams: number; ids: number[]; kinds: BattleKind[]; sec: number; hideLast: boolean; title: string; fun: boolean; handicap: boolean; units?: string[]; boss?: 'cpu' | 'teacher'; level?: 'easy' | 'normal' | 'hard'; skin?: string | null; gim?: boolean }) {
+export async function adminCreate(o: { subject: Subject; mode: 'team' | 'solo' | 'raid'; teams: number; ids: number[]; kinds: BattleKind[]; sec: number; hideLast: boolean; title: string; fun: boolean; handicap: boolean; units?: string[]; boss?: 'cpu' | 'teacher'; level?: 'easy' | 'normal' | 'hard'; skin?: string | null; gim?: boolean; pick?: boolean; bonus?: Bonus }) {
   if (!supabase) return null
   const base = {
     p_mode: o.mode,
@@ -255,7 +282,12 @@ export async function adminCreate(o: { subject: Subject; mode: 'team' | 'solo' |
     p_handicap: o.handicap,
     p_units: o.units ?? [],
   }
-  const r = await supabase.rpc('admin_battle_create', { ...base, p_boss: o.boss ?? 'cpu', p_level: o.level ?? 'normal', p_skin: o.skin ?? null, p_gim: o.gim ?? true })
+  const raid = { p_boss: o.boss ?? 'cpu', p_level: o.level ?? 'normal', p_skin: o.skin ?? null, p_gim: o.gim ?? true }
+  const r0 = await supabase.rpc('admin_battle_create', { ...base, ...raid, p_pick: !!o.pick, p_bonus: o.bonus ?? {} })
+  if (!r0.error) return r0.data as string
+  if (!isMissingFn(r0.error.message)) throw new Error(r0.error.message)
+  if (o.pick || Object.values(o.bonus ?? {}).some(Boolean)) throw new Error('「種類を選ぶ」とボーナスを使うには、Supabase で supabase/battle.sql をもう一度実行してください')
+  const r = await supabase.rpc('admin_battle_create', { ...base, ...raid })
   if (!r.error) return r.data as string
   if (!isMissingFn(r.error.message)) throw new Error(r.error.message)
   // SQL がまだ古いとき：ボス戦は作れない。チーム戦・個人戦は前の形で作る
@@ -277,6 +309,12 @@ export interface AnswerResult {
   shields?: number
   /** ボス戦の弱点でダメージ2倍 */
   weak?: boolean
+  /** 点の内訳（ボーナス） */
+  base?: number
+  mul?: number
+  speed?: number
+  sb?: number
+  skip?: boolean
 }
 
 /** 記録用の問題文と答え（先生の「みんながつまずいた問題」に出す） */
@@ -291,18 +329,24 @@ export function questionText(q: BQuestion): { q: string; a: string } {
   if (q.geo) return { q: q.geo.prompt, a: q.answer }
   return { q: kind, a: q.answer }
 }
-let oldAnswer = false
-export function sendAnswer(id: string, kind: BattleKind, correct: boolean, qa?: { q: string; a: string }): Promise<AnswerResult | null> {
+/** 0＝いちばん新しい形、1＝問題文つき（#39）、2＝いちばん古い形。SQL がまだ古いときに下げる */
+let answerLevel = 0
+export function sendAnswer(id: string, kind: BattleKind, correct: boolean, qa?: { q: string; a: string }, extra?: { ms?: number; skip?: boolean; ans?: string }): Promise<AnswerResult | null> {
   const p = queue.then(async () => {
     if (!supabase) return null
-    for (let i = 0; i < 4; i++) {
-      const args = oldAnswer ? { p_id: id, p_kind: kind, p_correct: correct } : { p_id: id, p_kind: kind, p_correct: correct, p_q: qa?.q ?? null, p_a: qa?.a ?? null }
+    for (let i = 0; i < 6; i++) {
+      const args =
+        answerLevel === 2
+          ? { p_id: id, p_kind: kind, p_correct: correct }
+          : answerLevel === 1
+            ? { p_id: id, p_kind: kind, p_correct: correct, p_q: qa?.q ?? null, p_a: qa?.a ?? null }
+            : { p_id: id, p_kind: kind, p_correct: correct, p_q: qa?.q ?? null, p_a: qa?.a ?? null, p_ms: extra?.ms != null ? Math.round(extra.ms) : null, p_skip: !!extra?.skip, p_ans: extra?.ans ?? null }
+      if (answerLevel > 0 && extra?.skip) return null // 古い SQL では「飛ばす」を送らない
       const { data, error } = await supabase.rpc('battle_answer', args)
       if (!error) return data as AnswerResult | null
-      // SQL がまだ古いときは、問題の記録なしで送り直す
-      if (!oldAnswer && isMissingFn(error.message)) {
-        oldAnswer = true
-        i--
+      // SQL がまだ古いときは、前の形で送り直す
+      if (answerLevel < 2 && isMissingFn(error.message)) {
+        answerLevel++
         continue
       }
       await new Promise((r) => setTimeout(r, 800 * (i + 1)))
@@ -344,8 +388,8 @@ export function makeMathStream(kinds: BattleKind[], units: string[] = []) {
   const recent: string[] = []
   const isProof = (k: BattleKind): k is ProofKind => k === 'pcond' || k === 'preason' || k === 'pcorr'
   let last = ''
-  return function next(): BQuestion {
-    const kind = ks[Math.floor(Math.random() * ks.length)] ?? 'kuku'
+  return function next(want?: BattleKind): BQuestion {
+    const kind = want && ks.includes(want) ? want : (ks[Math.floor(Math.random() * ks.length)] ?? 'kuku')
     key++
     if (kind === 'qa') {
       let u = makeUnitQ(units)
@@ -375,11 +419,16 @@ export function makeMathStream(kinds: BattleKind[], units: string[] = []) {
 export function makeQuestionStream(words: Word[], kinds: BattleKind[], pool: Word[]) {
   let bag: Word[] = []
   let key = 0
-  return function next(): BQuestion {
+  return function next(want?: BattleKind): BQuestion {
     if (!bag.length) bag = shuffle(words)
-    const w = bag.pop()!
+    let w = bag.pop()!
+    // 選んだ種類で出せる語になるまで（スペルは使えない語がある）
+    for (let i = 0; want && !canAsk(w, want) && i < 30; i++) {
+      if (!bag.length) bag = shuffle(words)
+      w = bag.pop()!
+    }
     const ok = kinds.filter((k): k is EnglishKind => SUBJECT_KINDS.english.includes(k) && canAsk(w, k))
-    const kind = ok[Math.floor(Math.random() * ok.length)] ?? 'en2ja'
+    const kind = want && ok.includes(want as EnglishKind) ? (want as EnglishKind) : (ok[Math.floor(Math.random() * ok.length)] ?? 'en2ja')
     key++
     if (kind === 'spell') return { key, word: w, kind, options: [], answer: w.word }
     const toEn = kind === 'ja2en'
@@ -396,9 +445,11 @@ export function makeSocialStream(kinds: BattleKind[], regionIdx: number[], units
   const regions = regionIdx.map((i) => REGIONS[i]?.key).filter(Boolean)
   const recent: string[] = []
   const useQa = kinds.includes('qa') && units.length > 0
-  return function next(): BQuestion {
-    // 一問一答と地理をまぜる（地理の種類がなければ一問一答だけ）
-    if (useQa && (!ks.length || !regions.length || Math.random() < 1 / (ks.length + 1))) {
+  return function next(want?: BattleKind): BQuestion {
+    // 一問一答と地理をまぜる（地理の種類がなければ一問一答だけ）。選んだ種類があればそれ
+    const wantQa = want === 'qa' && useQa
+    const wantGeo = want && want !== 'qa' && ks.includes(want as GeoKind) && regions.length
+    if (wantQa || (!wantGeo && useQa && (!ks.length || !regions.length || Math.random() < 1 / (ks.length + 1)))) {
       let u = makeUnitQ(units)
       for (let i = 0; i < 8 && recent.includes(u.key); i++) u = makeUnitQ(units)
       recent.push(u.key)
@@ -406,8 +457,9 @@ export function makeSocialStream(kinds: BattleKind[], regionIdx: number[], units
       key++
       return { key, kind: 'qa', unitq: u, options: u.choices, answer: u.answer }
     }
-    let geo = makeGeo(ks[Math.floor(Math.random() * ks.length)] ?? 'gpref', regions)
-    for (let i = 0; i < 8 && recent.includes(geo.key); i++) geo = makeGeo(ks[Math.floor(Math.random() * ks.length)] ?? 'gpref', regions)
+    const gk = () => (wantGeo ? (want as GeoKind) : (ks[Math.floor(Math.random() * ks.length)] ?? 'gpref'))
+    let geo = makeGeo(gk(), regions)
+    for (let i = 0; i < 8 && recent.includes(geo.key); i++) geo = makeGeo(gk(), regions)
     recent.push(geo.key)
     if (recent.length > 6) recent.shift()
     key++
@@ -555,3 +607,17 @@ export function awards(b: Battle): Award[] {
     }
   return out
 }
+
+/** 生徒が選べる問題の種類（出題範囲で作れるものだけ） */
+export function pickableKinds(b: Battle): BattleKind[] {
+  const sub = b.subject ?? 'english'
+  const units = (b.units ?? []).length > 0
+  return b.kinds.filter((k) => {
+    if (!SUBJECT_KINDS[sub].includes(k)) return false
+    if (k === 'qa') return units
+    if (sub === 'social') return b.word_ids.length > 0
+    return true
+  })
+}
+/** 4択か（まちがえたら8秒お休み）、入力か（直してもう一度） */
+export const isInputKind = (k: BattleKind) => k === 'spell' || ['kuku', 'addsub', 'muldiv', 'signed', 'eq'].includes(k)

@@ -20,6 +20,8 @@ import {
   adminStats,
   type BattleStats,
   raidCheck,
+  BONUS_INFO,
+  type Bonus,
   ranking,
   fetchBattle,
   isHiddenNow,
@@ -52,6 +54,10 @@ interface Setup {
   sec: number
   mode: 'team' | 'solo' | 'raid'
   teams: number
+  /** 生徒が問題の種類を選ぶ（SQLアプリの形） */
+  pick: boolean
+  /** ボーナス */
+  bonus: Bonus
   /** ボス戦 */
   boss: 'cpu' | 'teacher'
   level: 'easy' | 'normal' | 'hard'
@@ -65,7 +71,7 @@ interface Setup {
   /** 一問一答の単元 */
   units: string[]
 }
-const DEFAULT_SETUP: Setup = { subject: 'english', round: 1, from: 1, to: 100, kinds: [...SUBJECT_KINDS.english], sec: 180, mode: 'team', teams: 2, hideLast: true, regions: [0], fun: true, handicap: false, units: [], boss: 'cpu', level: 'normal', skin: 'auto', gim: true }
+const DEFAULT_SETUP: Setup = { subject: 'english', round: 1, from: 1, to: 100, kinds: [...SUBJECT_KINDS.english], sec: 180, mode: 'team', teams: 2, hideLast: true, regions: [0], fun: true, handicap: false, units: [], boss: 'cpu', level: 'normal', skin: 'auto', gim: true, pick: true, bonus: { ch: true, speed: true, streak: true, last: true } }
 function loadSetup(): Setup {
   try {
     return { ...DEFAULT_SETUP, ...(JSON.parse(localStorage.getItem(SETUP_KEY) ?? 'null') as Partial<Setup> | null) }
@@ -499,10 +505,34 @@ function SetupForm({ words, busy, onBack, onCreate }: { words: Word[]; busy: boo
       </section>
 
       <section>
+        <h3>問題の出し方</h3>
+        <div className="seg">
+          <button className={s.pick ? 'on' : ''} onClick={() => set({ pick: true })}>
+            生徒が種類を選ぶ
+          </button>
+          <button className={!s.pick ? 'on' : ''} onClick={() => set({ pick: false })}>
+            自動でまぜる
+          </button>
+        </div>
+        <p className="fine">
+          {s.pick
+            ? '生徒の画面の上に種類のボタンが並び、むずかしい種類ほど高い点。4択は1回だけで、まちがえると8秒お休み。計算・スペルは直してもう一度。「別の問題にする」で飛ばせます（点は減りません）。'
+            : '選んだ種類から自動でまぜて出します（今までの形）。'}
+        </p>
+        <h4>ボーナス</h4>
+        {(Object.keys(BONUS_INFO) as (keyof Bonus)[]).map((k) => (
+          <label key={k} className="toggle">
+            <input type="checkbox" checked={!!s.bonus[k]} onChange={(e) => set({ bonus: { ...s.bonus, [k]: e.target.checked } })} />
+            <b>{BONUS_INFO[k].label}</b>：{BONUS_INFO[k].detail}
+          </label>
+        ))}
+      </section>
+
+      <section>
         <h3>ゲームのルール</h3>
         <label className="toggle">
           <input type="checkbox" checked={s.fun} onChange={(e) => set({ fun: e.target.checked })} />
-          運の要素：ラッキー問題（ときどき点数2倍）・ラストチャンス（最後の30秒は2倍）・シールド（5連続正解でもらえ、ミスしても連続が切れない）
+          運の要素：ラッキー問題（ときどき点数2倍）・ラストチャンス（最後の30秒は2倍。ボーナスの「ラスト1分×2」があるときはそちら）・シールド（5連続正解でもらえ、ミスしても連続が切れない）
         </label>
         <label className="toggle">
           <input type="checkbox" checked={s.handicap} onChange={(e) => set({ handicap: e.target.checked })} />
@@ -513,7 +543,7 @@ function SetupForm({ words, busy, onBack, onCreate }: { words: Word[]; busy: boo
       <button
         className="primary big-btn"
         disabled={!ok || busy}
-        onClick={() => onCreate({ subject: s.subject, mode: s.mode, teams: s.teams, ids: s.subject === 'english' ? ids : s.subject === 'social' ? s.regions : [], units: s.units.filter((id) => UNITS.find((u) => u.id === id)?.subject === s.subject), kinds, sec: s.sec, hideLast: s.hideLast && s.sec > 90, title, fun: s.fun, handicap: s.handicap, boss: s.boss, level: s.level, skin: s.mode === 'raid' && s.boss === 'cpu' && s.skin !== 'auto' ? s.skin : null, gim: s.gim })}
+        onClick={() => onCreate({ subject: s.subject, mode: s.mode, teams: s.teams, ids: s.subject === 'english' ? ids : s.subject === 'social' ? s.regions : [], units: s.units.filter((id) => UNITS.find((u) => u.id === id)?.subject === s.subject), kinds, sec: s.sec, hideLast: s.hideLast && s.sec > 90, title, fun: s.fun, handicap: s.handicap, pick: s.pick, bonus: s.bonus, boss: s.boss, level: s.level, skin: s.mode === 'raid' && s.boss === 'cpu' && s.skin !== 'auto' ? s.skin : null, gim: s.gim })}
       >
         バトルを開く（参加の受付を始める）
       </button>
