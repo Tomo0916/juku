@@ -108,7 +108,7 @@ export function Awards({ b, big = false }: { b: Battle; big?: boolean }) {
                   const Icon = AWARD_ICON[a.key] ?? (g === 'team' ? Users : Star)
                   const i = list.indexOf(a)
                   return (
-                    <div key={a.key} className={`award ${a.key} ${a.me ? 'me' : ''} ${b.mode === 'team' ? `t${a.team}` : ''}`} style={{ animationDelay: `${i * (big ? 0.6 : 0.15)}s` }}>
+                    <div key={`${a.key}-${a.userId}`} className={`award ${a.key} ${a.me ? 'me' : ''} ${b.mode === 'team' ? `t${a.team}` : ''}`} style={{ animationDelay: `${i * (big ? 0.6 : 0.15)}s` }}>
                       <Icon size={big ? 34 : 22} />
                       <b className="award-title">{a.title}</b>
                       <Avatar value={a.avatar} size={big ? 72 : 44} />

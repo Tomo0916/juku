@@ -614,10 +614,16 @@ export function awards(b: Battle): Award[] {
     const cand = from.filter((p) => ok(p) && score(p) > 0).sort((a, c) => score(c) - score(a) || (c.score ?? 0) - (a.score ?? 0))
     const pick = (limit ? cand.find((p) => (count.get(p.user_id) ?? 0) < 2) : null) ?? cand[0]
     if (!pick) return
-    if (limit) count.set(pick.user_id, (count.get(pick.user_id) ?? 0) + 1)
+    // 同率1位は全員表彰する（ほかの賞の数で外すのは、同率でない人だけ）
+    const top = score(pick)
+    const tied = cand.filter((p) => score(p) === top && (!limit || p === pick || (count.get(p.user_id) ?? 0) < 2 || score(cand[0]) === top))
     // 上の人がほかの賞をとっていて次の人に回ったときは、そう書く（「いちばん」がうそにならないように）
-    const passed = pick !== cand[0] && score(pick) !== score(cand[0])
-    out.push({ key, group, avatar: pick.avatar, title: awardName(key), desc: passed ? `${desc}（ほかの賞をとった人をのぞいて）` : desc, name: playerName(pick.email), userId: pick.user_id, value: show(pick), me: pick.me, team: pick.team })
+    const passed = top !== score(cand[0])
+    for (const w of tied) {
+      if (limit) count.set(w.user_id, (count.get(w.user_id) ?? 0) + 1)
+      const d = `${desc}${tied.length > 1 ? `（同率1位・${tied.length}人）` : ''}${passed ? '（ほかの賞をとった人をのぞいて）' : ''}`
+      out.push({ key, group, avatar: w.avatar, title: awardName(key), desc: d, name: playerName(w.email), userId: w.user_id, value: show(w), me: w.me, team: w.team })
+    }
   }
   const st = (p: Player) => p.stats ?? {}
   // ---- メインの賞 ----
