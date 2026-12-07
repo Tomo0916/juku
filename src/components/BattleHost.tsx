@@ -27,6 +27,7 @@ import {
   type Bonus,
   ranking,
   fetchBattle,
+  joinBattle,
   isHiddenNow,
   isLastChance,
   livePhase,
@@ -40,7 +41,8 @@ import { SUBJECT_LABEL } from '../battle'
 import type { Word } from '../types'
 import { REGIONS } from '../social/geo'
 import { UNITS } from '../subjects/units'
-import { ArrowLeft, Maximize, Megaphone, Play, Plus, RotateCcw, Square, Trophy } from '../icons'
+import { ArrowLeft, Maximize, Megaphone, Play, Plus, RotateCcw, Square, Swords, Trophy } from '../icons'
+import { Play as PlayBoard } from './Battle'
 import { Awards, RankList } from './BattleParts'
 import { BigFx, FeedList, JoinQr, RaidBoard, RaidResult, SkillPanel, SoundToggle, WatchPanel, raidNextSec } from './BattleRaid'
 import { BOSS_NAME, BossArt, CPU_SKINS, bossSkin } from '../boss/art'
@@ -155,6 +157,9 @@ export function BattleHost({ words, onBack }: { words: Word[]; onBack: () => voi
   }
 
   const fx = useBattleFx(b ?? null, phase)
+  // 先生も解く（ライバルとして参加している）
+  const teacherIn = !!b?.players.some((p) => p.me)
+  const range = useMemo(() => (b ? b.word_ids.map((i) => words.find((w) => w.id === i)).filter((w): w is Word => !!w) : []), [b?.id, words]) // eslint-disable-line react-hooks/exhaustive-deps
   // ボス戦：クラスのHPが0になったら決着を記録してもらう
   useEffect(() => {
     if (b?.mode === 'raid' && phase === 'run' && b.raid && b.raid.party <= 0 && b.raid.win == null) void raidCheck(b.id)
@@ -286,8 +291,19 @@ export function BattleHost({ words, onBack }: { words: Word[]; onBack: () => voi
               <FeedList b={b} big max={6} />
             </div>
           )}
+          {teacherIn && b.mode !== 'raid' && (
+            <section className="host-play">
+              <h3>先生も解く（ライバル）</h3>
+              <PlayBoard b={b} range={range} pool={words} myTeam={-1} onWrong={() => {}} onMiss={() => {}} />
+            </section>
+          )}
           <WatchPanel b={b} />
           <div className="row host-actions">
+            {!teacherIn && b.mode !== 'raid' && (
+              <button className="ghost" disabled={busy} onClick={() => void act(() => joinBattle(b.id))}>
+                <Swords size={16} /> 先生も解く
+              </button>
+            )}
             {!(b.mode === 'raid' && b.raid?.win != null) && (
               <button className="ghost" disabled={busy} onClick={() => void act(() => adminExtend(b.id, 60))}>
                 <Plus size={16} /> 1分のばす
@@ -669,11 +685,16 @@ function useBattleFx(b: Battle | null, phase: string | null) {
 /** 結果：みんながつまずいた問題・種類ごとの正解率 */
 function StatsView({ stats }: { stats: BattleStats }) {
   const kinds = Object.entries(stats.kinds).sort((a, c) => a[1].ok / a[1].n - c[1].ok / c[1].n)
+  const [walk, setWalk] = useState(false)
   return (
     <section className="battle-stats">
+      {walk && <Walkthrough miss={stats.miss} onClose={() => setWalk(false)} />}
       {stats.miss.length > 0 && (
         <>
           <h3>みんながつまずいた問題</h3>
+          <button className="primary" onClick={() => setWalk(true)}>
+            <Play size={16} /> つまずいた問題を解説する（まちがいの例 → お手本）
+          </button>
           <ol className="miss-list">
             {stats.miss.map((m) => (
               <li key={m.q}>
@@ -712,5 +733,71 @@ function StatsView({ stats }: { stats: BattleStats }) {
         </>
       )}
     </section>
+  )
+}
+
+/**
+ * つまずいた問題の解説（SQLアプリと同じ流れ）：問題 → まちがいの例（名前は出さない）→ お手本 → 次の問題。
+ * プロジェクターに映して、ボタンかキーボード（→・スペースで次、←で戻る）で進める
+ */
+function Walkthrough({ miss, onClose }: { miss: BattleStats['miss']; onClose: () => void }) {
+  // 1問ごとの場面：0＝問題、1..k＝まちがいの例、k+1＝お手本
+  const steps = useMemo(() => miss.flatMap((m, i) => [...Array((m.wrong?.length ?? 0) + 2).keys()].map((st) => ({ i, st }))), [miss])
+  const [at, setAt] = useState(0)
+  const go = useCallback((d: number) => setAt((x) => Math.max(0, Math.min(steps.length - 1, x + d))), [steps.length])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault()
+        go(1)
+      } else if (e.key === 'ArrowLeft') go(-1)
+      else if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [go, onClose])
+  const cur = steps[at]
+  if (!cur) return null
+  const m = miss[cur.i]
+  const wrong = m.wrong ?? []
+  const shownWrong = wrong.slice(0, Math.min(cur.st, wrong.length))
+  const model = cur.st > wrong.length
+  return (
+    <div className="walk" role="dialog" aria-label="つまずいた問題の解説">
+      <div className="walk-top">
+        <span>
+          {cur.i + 1} / {miss.length}問 ・ {KIND_INFO[m.kind]?.label ?? m.kind} ・ {m.n}回中 {m.miss}回まちがい
+        </span>
+        <button className="ghost" onClick={onClose}>
+          とじる
+        </button>
+      </div>
+      <div className="walk-q">{m.q}</div>
+      <div className="walk-body">
+        {shownWrong.map((w, j) => (
+          <div key={j} className="walk-wrong">
+            <small>まちがいの例 {j + 1}</small>
+            <b>{w.ans}</b>
+            <span>{w.n}人</span>
+          </div>
+        ))}
+        {cur.st === 0 && <p className="walk-hint">どこでまちがえやすいかな？ みんなで考えてみよう</p>}
+        {!model && cur.st > 0 && <p className="walk-hint">どうしてこうなったのかな？</p>}
+        {model && (
+          <div className="walk-model">
+            <small>お手本</small>
+            <b>{m.a ?? '—'}</b>
+          </div>
+        )}
+      </div>
+      <div className="row walk-nav">
+        <button className="ghost" disabled={at === 0} onClick={() => go(-1)}>
+          ← もどる
+        </button>
+        <button className="primary" disabled={at === steps.length - 1} onClick={() => go(1)}>
+          {model ? '次の問題 →' : cur.st < wrong.length ? 'まちがいの例を見る →' : 'お手本を見る →'}
+        </button>
+      </div>
+    </div>
   )
 }

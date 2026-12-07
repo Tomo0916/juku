@@ -224,7 +224,7 @@ function Lobby({ b, onStart, onClose }: { b: B; onStart: () => void; onClose: ()
   )
 }
 
-function Play({ b, range, pool, myTeam, onWrong, onMiss }: { b: B; range: Word[]; pool: Word[]; myTeam: number; onWrong: (id: number) => void; onMiss: (m: { q: string; a: string; mine?: string }) => void }) {
+export function Play({ b, range, pool, myTeam, onWrong, onMiss }: { b: B; range: Word[]; pool: Word[]; myTeam: number; onWrong: (id: number) => void; onMiss: (m: { q: string; a: string; mine?: string }) => void }) {
   const kinds = b.kinds.join(',')
   const subject = b.subject ?? 'english'
   const regionIdx = b.word_ids.join(',')
@@ -362,7 +362,7 @@ function Play({ b, range, pool, myTeam, onWrong, onMiss }: { b: B; range: Word[]
           <span>最後の1分！ 順位はひみつ</span>
         ) : mine >= 0 ? (
           <span>
-            {b.mode === 'team' ? teamName(myTeam) : 'あなた'}は いま <b>{pl[mine]}位</b>（{ranks.length}
+            {b.mode === 'team' && myTeam >= 0 ? teamName(myTeam) : 'あなた'}は いま <b>{pl[mine]}位</b>（{ranks.length}
             {b.mode === 'team' ? 'チーム' : '人'}中）
           </span>
         ) : null}

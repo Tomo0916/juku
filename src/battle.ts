@@ -236,7 +236,7 @@ export const adminAct = (id: string, k: string, v?: string) => call('admin_battl
 export const adminRebalance = (id: string) => call('admin_battle_rebalance', { p_id: id })
 export interface BattleStats {
   kinds: Record<string, { n: number; ok: number }>
-  miss: { q: string; a: string | null; kind: BattleKind; miss: number; n: number }[]
+  miss: { q: string; a: string | null; kind: BattleKind; miss: number; n: number; wrong?: { ans: string; n: number }[] }[]
 }
 export async function adminStats(id: string): Promise<BattleStats | null> {
   if (!supabase) return null
@@ -486,13 +486,15 @@ export interface Rank {
   sub: string
   team?: number
   me?: boolean
+  /** 先生（ライバル） */
+  teacher?: boolean
 }
 
 /** 個人戦は点数順。チーム戦は「答えた人の平均点」順（人数の差が出ないように） */
 export function ranking(b: Battle): Rank[] {
   if (b.mode === 'solo' || b.mode === 'raid') {
     return b.players
-      .map((p) => ({ key: p.user_id, avatar: p.avatar, name: playerName(p.email), score: p.score ?? 0, sub: p.answered != null ? `${p.correct}/${p.answered}問` : '', me: p.me }))
+      .map((p) => ({ key: p.user_id, avatar: p.avatar, name: p.teacher ? '先生' : playerName(p.email), score: p.score ?? 0, sub: p.answered != null ? `${p.correct}/${p.answered}問` : '', me: p.me, teacher: !!p.teacher }))
       .sort((a, c) => c.score - a.score)
   }
   const out: Rank[] = []
@@ -502,6 +504,10 @@ export function ranking(b: Battle): Rank[] {
     const base = active.length ? active : ms
     const avg = base.length ? base.reduce((s, p) => s + (p.score ?? 0), 0) / base.length : 0
     out.push({ key: `t${t}`, name: teamName(t), score: Math.round(avg * 10) / 10, sub: `${ms.length}人`, team: t, me: ms.some((p) => p.me) })
+  }
+  // 先生も解いているときは「ライバル」として並ぶ（チームの平均には入らない）
+  for (const p of b.players.filter((x) => x.teacher)) {
+    out.push({ key: `T${p.user_id}`, name: '先生', score: p.score ?? 0, sub: p.answered != null ? `${p.correct}/${p.answered}問` : 'ライバル', team: -1, me: p.me, teacher: true })
   }
   return out.sort((a, c) => c.score - a.score)
 }
