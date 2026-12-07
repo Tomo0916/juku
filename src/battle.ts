@@ -160,6 +160,18 @@ export interface RaidState {
   rage: boolean
   win: boolean | null
   last: string | null
+  /** 封印中の種類（その種類は点が入らない）。until はミリ秒 */
+  seal?: { k: BattleKind; until: number } | null
+  /** ボスの手下（いる間は、ダメージの半分が手下へ） */
+  minion?: { hp: number; max: number; at: number } | null
+  /** 倒した手下の数 */
+  mdown?: number
+  /** ヒーロー指名（その生徒の30秒以内の次の正解は3倍） */
+  hero?: { u: string; at: number; until: number; name: string | null } | null
+  /** 先生がボスのときの防御（この時刻まで、ダメージ半分） */
+  guard?: number | null
+  /** 先生がボスで、先生も解いているときのエネルギー */
+  energy?: number | null
 }
 export interface FeedItem {
   n: string
@@ -170,14 +182,34 @@ export interface FeedItem {
   at: number
 }
 /** 先生の技（ボス戦）。CPU のボスでは味方、先生がボスのときは攻撃 */
-export const RAID_SKILLS: Record<string, { label: string; detail: string; cd: number; boss: 'cpu' | 'teacher' | 'both' }> = {
-  hit: { label: '攻撃', detail: 'ボスに最大HPの6%のダメージ', cd: 30, boss: 'cpu' },
-  heal: { label: '回復', detail: 'クラスのHPを15回復', cd: 60, boss: 'cpu' },
-  guard: { label: '防御', detail: '15秒間、ボスの攻撃が半分', cd: 60, boss: 'cpu' },
-  weak: { label: '弱点チェンジ', detail: '60秒間、選んだ種類が弱点（ダメージ2倍）', cd: 60, boss: 'both' },
-  atk: { label: '攻撃', detail: 'クラスのHPを8へらす', cd: 30, boss: 'teacher' },
-  big: { label: '必殺技', detail: '10秒後に20のダメージ（その間にみんなでたくさん正解するとひるんで半分）', cd: 120, boss: 'teacher' },
+export interface RaidSkill {
+  label: string
+  detail: string
+  cd: number
+  /** 先生も解いているときのエネルギー（先生がボスのとき） */
+  cost?: number
+  /** 選ぶもの：問題の種類・生徒 */
+  pick?: 'kind' | 'student'
 }
+/** 先生の技（ボス戦）。CPU のボスではクラスの味方、先生がボスのときは生徒を迎え撃つ（SQLアプリと同じ） */
+export const RAID_SKILLS_CPU: Record<string, RaidSkill> = {
+  hit: { label: '攻撃', detail: 'ボスに最大HPの6%', cd: 30 },
+  heal: { label: '回復', detail: 'クラス +15', cd: 60 },
+  guard: { label: '防御', detail: '15秒 ダメージ半分', cd: 60 },
+  weak: { label: '弱点チェンジ', detail: '60秒 ダメージ2倍', cd: 60, pick: 'kind' },
+}
+export const RAID_SKILLS_TEACHER: Record<string, RaidSkill> = {
+  atk: { label: '攻撃', detail: 'クラスに 8', cd: 30, cost: 20 },
+  big: { label: '必殺技', detail: '10秒後に 20（ひるむと半分）', cd: 120, cost: 60 },
+  heal: { label: '回復', detail: 'ボスのHP +6%', cd: 60, cost: 30 },
+  guard: { label: '防御', detail: '15秒 生徒の攻撃が半分', cd: 60, cost: 30 },
+  weak: { label: '弱点チェンジ', detail: '60秒 その種類がダメージ2倍', cd: 30, cost: 20, pick: 'kind' },
+  seal: { label: '封印', detail: '20秒 その種類は点が入らない', cd: 60, cost: 30, pick: 'kind' },
+  summon: { label: '手下', detail: 'ダメージの半分を手下が受ける', cd: 90, cost: 40 },
+  hero: { label: 'ヒーロー指名', detail: '30秒以内の次の正解が3倍', cd: 60, cost: 30, pick: 'student' },
+}
+/** 仕掛けがオフのときに出さない技 */
+export const RAID_TRICKS = ['weak', 'seal', 'summon', 'hero']
 /** 生徒が答えてから「手が止まっている」とみなす時間 */
 export const IDLE_MS = 90_000
 
@@ -316,6 +348,12 @@ export interface AnswerResult {
   shield_got?: boolean
   shield_used?: boolean
   shields?: number
+  /** ボス戦：封印中の種類だった（点は入らない） */
+  sealed?: boolean
+  /** ボス戦：ヒーロー指名で3倍 */
+  hero?: boolean
+  /** ボス戦：ボスへのダメージ */
+  dmg?: number
   /** ボス戦の弱点でダメージ2倍 */
   weak?: boolean
   /** 点の内訳（ボーナス） */

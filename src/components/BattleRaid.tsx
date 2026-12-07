@@ -4,10 +4,10 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
-import { type Battle, type BattleKind, IDLE_MS, KIND_INFO, type RaidState, playerName, serverNow } from '../battle'
+import { type Battle, IDLE_MS, KIND_INFO, RAID_SKILLS_CPU, RAID_SKILLS_TEACHER, RAID_TRICKS, type RaidState, playerName, serverNow } from '../battle'
 import { BOSS_NAME, BossArt, bossSkin } from '../boss/art'
 import { Avatar } from '../avatar/Avatar'
-import { Flame, Heart, Shield, Sparkles, Swords, Volume2, VolumeX } from '../icons'
+import { Flame, Heart, Lock, Shield, Sparkles, Star, Swords, Volume2, VolumeX, Zap } from '../icons'
 import { setSoundOn, soundOn } from '../fx/sound'
 
 const bar = (v: number, max: number) => `${Math.max(0, Math.min(100, (v / Math.max(1, max)) * 100))}%`
@@ -39,6 +39,15 @@ export function RaidBoard({ b, big = false, shake = false }: { b: Battle; big?: 
               {Math.round(r.hp)} / {Math.round(r.max)}
             </em>
           </div>
+          {r.minion && (
+            <div className="raid-bar minion" aria-label={`手下のHP ${r.minion.hp}/${r.minion.max}`}>
+              <span style={{ width: bar(r.minion.hp, r.minion.max) }} />
+              <em>
+                手下 {r.minion.hp} / {r.minion.max}
+                {big ? '（ダメージの半分を受ける）' : ''}
+              </em>
+            </div>
+          )}
           <div className="raid-bar party" aria-label={`クラスのHP ${r.party}`}>
             <Heart size={big ? 18 : 13} />
             <span style={{ width: bar(r.party, 100) }} className={r.party <= 30 ? 'low' : ''} />
@@ -48,6 +57,21 @@ export function RaidBoard({ b, big = false, shake = false }: { b: Battle; big?: 
             {r.weak && (
               <span className="raid-weak">
                 弱点：{KIND_INFO[r.weak]?.label ?? r.weak} <b>×2</b>
+              </span>
+            )}
+            {r.seal && r.seal.until > serverNow(b) && (
+              <span className="raid-seal">
+                <Lock size={13} /> 封印：{KIND_INFO[r.seal.k]?.label ?? r.seal.k}（あと{Math.ceil((r.seal.until - serverNow(b)) / 1000)}秒・点が入らない）
+              </span>
+            )}
+            {r.guard && r.guard > serverNow(b) && (
+              <span className="raid-guard">
+                <Shield size={13} /> ボスが防御中（あと{Math.ceil((r.guard - serverNow(b)) / 1000)}秒・ダメージ半分）
+              </span>
+            )}
+            {r.hero && r.hero.until > serverNow(b) && (
+              <span className="raid-hero">
+                <Star size={13} /> ヒーロー：{r.hero.name ? playerName(r.hero.name) : '？'}（次の正解 ×3）
               </span>
             )}
             {next != null && r.win == null && (
@@ -241,56 +265,62 @@ export function JoinQr({ size = 180 }: { size?: number }) {
 
 /** 先生の技のパネル（ボス戦） */
 export function SkillPanel({ b, busy, onUse }: { b: Battle; busy: boolean; onUse: (k: string, v?: string) => void }) {
-  const [weak, setWeak] = useState<BattleKind | ''>('')
+  const [pick, setPick] = useState<Record<string, string>>({})
   const now = serverNow(b)
-  const skills = [
-    ...(b.boss === 'teacher'
-      ? [
-          { k: 'atk', label: '攻撃', detail: 'クラスに 8', cd: 30 },
-          { k: 'big', label: '必殺技', detail: '10秒後に 20（ひるむと半分）', cd: 120 },
-        ]
-      : [
-          { k: 'hit', label: '攻撃', detail: 'ボスに 6%', cd: 30 },
-          { k: 'heal', label: '回復', detail: 'クラス +15', cd: 60 },
-          { k: 'guard', label: '防御', detail: '15秒 ダメージ半分', cd: 60 },
-        ]),
-  ]
+  const all = b.boss === 'teacher' ? RAID_SKILLS_TEACHER : RAID_SKILLS_CPU
+  const skills = Object.entries(all).filter(([k]) => b.gim !== false || !RAID_TRICKS.includes(k)).filter(([, s]) => s.pick !== 'kind' || b.kinds.length >= 2)
+  const energy = b.raid?.energy ?? null
   const wait = (k: string, cd: number) => {
     const last = (b.acts ?? []).filter((a) => a.k === k).reduce((m, a) => Math.max(m, a.at), 0)
     return Math.max(0, Math.ceil((last + cd * 1000 - now) / 1000))
   }
   const decided = b.raid?.win != null
+  const students = b.players.filter((p) => !p.teacher)
   return (
     <section className="raid-skills">
       <h4>
         <Shield size={16} /> 先生の技{b.boss === 'teacher' ? '（先生がボス）' : '（クラスの味方）'}
+        {energy != null && (
+          <span className="raid-energy">
+            <Zap size={14} /> エネルギー {energy}
+          </span>
+        )}
       </h4>
+      {b.boss === 'teacher' && energy == null && <p className="fine">「先生も解く」で解くと、正解の点数が技のエネルギーになります（解かないときは、待ち時間だけで使えます）。</p>}
       <div className="raid-sk-grid">
-        {skills.map((s) => {
-          const w = wait(s.k, s.cd)
+        {skills.map(([k, sk]) => {
+          const w = wait(k, sk.cd)
+          const short = energy != null && sk.cost != null && energy < sk.cost
+          const v = pick[k] ?? ''
+          const need = sk.pick && !v
           return (
-            <button key={s.k} disabled={busy || w > 0 || decided} onClick={() => onUse(s.k)}>
-              <b>{s.label}</b>
-              <small>{w > 0 ? `あと${w}秒` : s.detail}</small>
-            </button>
+            <div key={k} className={`raid-sk ${sk.pick ? 'with-pick' : ''}`}>
+              {sk.pick && (
+                <select value={v} onChange={(e) => setPick((p) => ({ ...p, [k]: e.target.value }))} aria-label={`${sk.label}の相手`}>
+                  <option value="">{sk.pick === 'kind' ? '種類を選ぶ…' : '生徒を選ぶ…'}</option>
+                  {sk.pick === 'kind'
+                    ? b.kinds
+                        .filter((x) => k !== 'seal' || x !== b.raid?.weak)
+                        .map((x) => (
+                          <option key={x} value={x}>
+                            {KIND_INFO[x].label}
+                          </option>
+                        ))
+                    : students.map((p) => (
+                        <option key={p.user_id} value={p.user_id}>
+                          {playerName(p.email)}
+                        </option>
+                      ))}
+                </select>
+              )}
+              <button disabled={busy || w > 0 || decided || short || need} onClick={() => onUse(k, sk.pick ? v : undefined)}>
+                <b>{sk.label}</b>
+                <small>{w > 0 ? `あと${w}秒` : short ? `エネルギー ${sk.cost} いる` : sk.detail}</small>
+                {energy != null && sk.cost != null && <small className="raid-cost">⚡{sk.cost}</small>}
+              </button>
+            </div>
           )
         })}
-        {b.gim !== false && b.kinds.length >= 2 && (
-          <div className="raid-sk-weak">
-            <select value={weak} onChange={(e) => setWeak(e.target.value as BattleKind)}>
-              <option value="">弱点にする種類…</option>
-              {b.kinds.map((k) => (
-                <option key={k} value={k}>
-                  {KIND_INFO[k].label}
-                </option>
-              ))}
-            </select>
-            <button disabled={busy || !weak || wait('weak', 60) > 0 || decided} onClick={() => weak && onUse('weak', weak)}>
-              <b>弱点チェンジ</b>
-              <small>{wait('weak', 60) > 0 ? `あと${wait('weak', 60)}秒` : '60秒・ダメージ2倍'}</small>
-            </button>
-          </div>
-        )}
       </div>
     </section>
   )

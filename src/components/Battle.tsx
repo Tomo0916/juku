@@ -12,6 +12,7 @@ import {
   fetchBattle,
   isHiddenNow,
   isPublished,
+  serverNow,
   isLastChance,
   joinBattle,
   livePhase,
@@ -284,7 +285,7 @@ export function Play({ b, range, pool, myTeam, onWrong, onMiss }: { b: B; range:
       if (!r) return
       setShields(r.shields ?? 0)
       if (r.add) setScore((x) => x + r.add)
-      const tags = [r.lucky && 'ラッキー！×2', r.last && (b.bonus?.last ? 'ラスト1分×2' : 'ラストチャンス×2'), r.shield_got && 'シールドGET', r.shield_used && 'シールドで守った！', r.weak && '弱点×2'].filter(Boolean)
+      const tags = [r.lucky && 'ラッキー！×2', r.last && (b.bonus?.last ? 'ラスト1分×2' : 'ラストチャンス×2'), r.shield_got && 'シールドGET', r.shield_used && 'シールドで守った！', r.weak && '弱点×2', r.hero && 'ヒーロー×3！', r.sealed && '封印中！ 点が入らない'].filter(Boolean)
       if (r.add || tags.length) setPop({ n: Date.now(), text: `${r.add ? `+${r.add}` : ''}${popStreak(b, r, correct)}${chips(r)}${tags.length ? `\n${tags.join(' ')}` : ''}`, lucky: !!r.lucky })
     })
     const k0 = q.key
@@ -337,6 +338,10 @@ export function Play({ b, range, pool, myTeam, onWrong, onMiss }: { b: B; range:
   const pl = places(ranks)
   const mine = ranks.findIndex((r) => (b.mode === 'team' ? r.team === myTeam : r.me))
   const fx = useRivalFx(b, myTeam)
+  // ボス戦の封印・ヒーロー指名
+  const sealedNow = b.raid?.seal && b.raid.seal.until > serverNow(b) ? b.raid.seal.k : null
+  const meId = b.players.find((p) => p.me)?.user_id
+  const heroMe = !!(b.raid?.hero && b.raid.hero.u === meId && b.raid.hero.until > serverNow(b))
 
   return (
     <div className="battle-play">
@@ -384,7 +389,7 @@ export function Play({ b, range, pool, myTeam, onWrong, onMiss }: { b: B; range:
               key={k}
               role="tab"
               aria-selected={kind === k}
-              className={`${kind === k ? 'on' : ''} ${b.mode === 'raid' && b.raid?.weak === k ? 'weak' : ''}`}
+              className={`${kind === k ? 'on' : ''} ${b.mode === 'raid' && b.raid?.weak === k ? 'weak' : ''} ${sealedNow === k ? 'sealed' : ''}`}
               disabled={waitUntil > Date.now()}
               onClick={() => {
                 if (kind === k) return
@@ -396,12 +401,15 @@ export function Play({ b, range, pool, myTeam, onWrong, onMiss }: { b: B; range:
               <small>
                 {KIND_INFO[k].pts}点{b.bonus?.ch && kindMul(k) > 1 ? ` ×${kindMul(k)}` : ''}
                 {b.mode === 'raid' && b.raid?.weak === k ? ' 弱点×2' : ''}
+                {sealedNow === k ? ' 封印' : ''}
               </small>
             </button>
           ))}
         </div>
       )}
       {b.mode === 'raid' && b.raid?.weak === q.kind && <div className="weak-now">弱点の問題！ ダメージ2倍</div>}
+      {sealedNow === q.kind && <div className="seal-now">この種類は封印中！ 答えても点が入りません{pickMode ? '（別の種類を選ぼう）' : ''}</div>}
+      {heroMe && <div className="hero-now">あなたがヒーローに指名された！ 次の正解はダメージ3倍</div>}
       {waitUntil > Date.now() && <div className="wrong-wait">ざんねん！ 次の問題まで {Math.ceil((waitUntil - Date.now()) / 1000)}秒</div>}
       <BattleQuestion key={`${q.key}-${retry}`} q={q} chosen={chosen} onAnswer={answer} retry={pickMode && isInputKind(q.kind)} />
       {pickMode && chosen == null && (

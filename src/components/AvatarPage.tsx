@@ -7,6 +7,7 @@ import { GEAR, TIERS, type CheckSubject, type CheckUnit, checkUnits, levelOf, ti
 import { SUBJECT_NAME } from '../activity'
 import type { Word } from '../types'
 import { CheckTest } from './CheckTest'
+import { BossBook } from './BossBook'
 
 type Tool = 'pen' | 'fill' | 'erase'
 const DRAFT = 'avatar-draft-v1'
@@ -217,6 +218,8 @@ export function AvatarPage({ words, onBack }: { words: Word[] | null; onBack: ()
         </button>
         {msg && <p className="fine save-msg">{msg}</p>}
       </section>
+
+      <BossBook />
 
       <section>
         <h3>これまでの表彰</h3>
