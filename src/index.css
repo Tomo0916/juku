@@ -855,3 +855,12 @@ button.small { font-size: 0.8rem; padding: 6px 10px; }
 .badge.fixed { background: #e6f4ea; color: #1f7a3a; }
 .name-edit { gap: 6px; flex-wrap: wrap; margin: 4px 0; }
 .name-edit input { flex: 1; min-width: 140px; }
+/* 生徒のバトルの知らせ（抜かれた・逆転など）：上に小さく。問題にかぶらない */
+.rival-toast { position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 40; max-width: 92vw; width: max-content; padding: 4px 14px; border-radius: 999px; font-size: 0.9rem; font-weight: 800; color: #fff; background: rgba(30, 30, 30, 0.8); pointer-events: none; animation: toast-in 1.6s forwards; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15); }
+.rival-toast.hot { background: rgba(224, 122, 31, 0.95); }
+.rival-toast.danger { background: rgba(229, 72, 77, 0.95); }
+.rival-toast.good { background: rgba(63, 163, 77, 0.95); }
+@keyframes toast-in { 0% { opacity: 0; transform: translate(-50%, -8px); } 12% { opacity: 1; transform: translate(-50%, 0); } 85% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rival-toast { animation: none; } }
+.fx-toggle { margin-left: auto; flex: none; font-size: 0.8rem; }
+.battle > .battle-top > b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 0.85rem; }

@@ -35,7 +35,7 @@ import {
   type AnswerResult,
   type BattleKind,
 } from '../battle'
-import { BigFx, FeedList, RaidBoard, RaidResult } from './BattleRaid'
+import { FeedList, RaidBoard, RaidResult } from './BattleRaid'
 import { sfx } from '../fx/sound'
 import { record } from '../progress'
 import { normalize, meaningText, posText } from '../quiz'
@@ -133,6 +133,7 @@ export function Battle({ id, words, onExit, onPractice }: { id: string; words: W
           <ArrowLeft size={18} /> {phase === 'run' ? 'ぬける' : 'ホーム'}
         </button>
         <b>{SUBJECT_LABEL[b.subject ?? 'english'].replace('英語', '英単語')}バトル{b.title ? `：${b.title}` : ''}</b>
+        {phase === 'run' && <FxToggle />}
       </div>
       {err && <p className="error fine">通信がうまくいっていません：{err}</p>}
       {(phase === 'ready' || phase === 'countdown') && <Lobby b={b} onStart={() => void roomStart(b.id).then((v) => v && setB(v)).catch((e: Error) => setErr(e.message))} onClose={() => void roomClose(b.id).then(onExit)} />}
@@ -345,7 +346,7 @@ export function Play({ b, range, pool, myTeam, onWrong, onMiss }: { b: B; range:
 
   return (
     <div className="battle-play">
-      <BigFx fx={fx} />
+      <RivalToast fx={fx} />
       <div className="battle-hud">
         <div className={`hud-time ${left < 10_000 ? 'hurry' : ''}`}>{mmss(left)}</div>
         <div className="hud-score">
@@ -719,10 +720,18 @@ function useRivalFx(b: B, myTeam: number) {
   const [fx, setFx] = useState<{ key: number; text: string; tone?: string } | null>(null)
   const prev = useRef<{ at: string; list: { key: string; name: string; score: number; me: boolean }[]; last: boolean } | null>(null)
   const closeShown = useRef<Record<string, number>>({})
+  const lastShown = useRef(0)
   const stamp = `${b.id}:${b.now}`
   useEffect(() => {
     if (b.mode === 'raid') return
-    const show = (text: string, tone?: string) => setFx({ key: Date.now() + Math.random(), text, tone })
+    // 問題のじゃまにならないように：画面の上に小さく出す。続けて出すのは8秒あけてから（オフにもできる）
+    const show = (text: string, tone?: string, force = false) => {
+      if (fxOff()) return
+      const t = Date.now()
+      if (!force && t - lastShown.current < 8000) return
+      lastShown.current = t
+      setFx({ key: t + Math.random(), text, tone })
+    }
     const lastOn = isLastChance(b) && !!b.bonus?.last
     const list = isHiddenNow(b)
       ? null
@@ -731,8 +740,8 @@ function useRivalFx(b: B, myTeam: number) {
     prev.current = { at: stamp, list: list ?? [], last: lastOn }
     if (!p) return
     if (lastOn && !p.last) {
-      sfx.lastMinute()
-      return show('ラスト1分！ 得点2倍！', 'hot')
+      if (!fxOff()) sfx.lastMinute()
+      return show('ラスト1分！ 得点2倍！', 'hot', true)
     }
     if (!list || !p.list.length) return
     const me = list.find((x) => x.me)
@@ -745,12 +754,10 @@ function useRivalFx(b: B, myTeam: number) {
     const team = b.mode === 'team'
     const passer = list.find((x) => !x.me && x.score > me.score && before(x.key) <= meBefore.score)
     if (is > was && passer) {
-      sfx.overtake()
       return show(`${passer.name}に抜かれた！`, 'danger')
     }
     if (is < was && is === 1) {
-      sfx.overtake()
-      return show('逆転！ トップに立った！', 'good')
+      return show('逆転！ トップに立った！', 'good', true)
     }
     if (team) {
       const surge = list.find((x) => !x.me && x.score - before(x.key) >= SURGE.team)
@@ -765,4 +772,49 @@ function useRivalFx(b: B, myTeam: number) {
     }
   }, [stamp]) // eslint-disable-line react-hooks/exhaustive-deps
   return fx
+}
+
+/** 演出（抜かれた・逆転など）をオフにしているか（この端末に保存） */
+const FX_KEY = 'battle-fx-off'
+function fxOff() {
+  try {
+    return localStorage.getItem(FX_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+/** 画面の上の小さな知らせ（問題にかぶらない・押せる場所をふさがない） */
+function RivalToast({ fx }: { fx: { key: number; text: string; tone?: string } | null }) {
+  const [show, setShow] = useState(fx)
+  useEffect(() => {
+    if (!fx) return
+    setShow(fx)
+    const t = setTimeout(() => setShow(null), 1600)
+    return () => clearTimeout(t)
+  }, [fx])
+  if (!show) return null
+  return (
+    <div key={show.key} className={`rival-toast ${show.tone ?? ''}`} role="status">
+      {show.text}
+    </div>
+  )
+}
+/** 演出のオン・オフ */
+export function FxToggle() {
+  const [off, setOff] = useState(fxOff)
+  return (
+    <button
+      className="ghost small fx-toggle"
+      onClick={() => {
+        try {
+          localStorage.setItem(FX_KEY, off ? '0' : '1')
+        } catch {
+          /* ignore */
+        }
+        setOff(!off)
+      }}
+    >
+      演出：{off ? 'オフ' : 'オン'}
+    </button>
+  )
 }
