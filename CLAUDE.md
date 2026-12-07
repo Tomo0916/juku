@@ -6,7 +6,11 @@
 - PR を作る前に、前の PR が Merge 済みか確認する（Merge 後に同じブランチへ足しても main に入らない → 新しい PR）
 - **ユーザーに見える改善をしたら、同じ PR で `src/changelog.ts` の先頭にお知らせを足す**（生徒向けのやさしい言葉で。講師だけの機能は `audience: 'teacher'`）
 - 教材データ（data/、words の CSV）は著作物なので GitHub に置かない。secret key・Google の鍵を扱わない
-- Supabase の SQL を変えたら `supabase/*.sql` に入れ、ローカルの Postgres で試してから、先生に SQL Editor での実行手順を伝える
+- Supabase の SQL を変えたら `supabase/*.sql` に入れ、ローカルの Postgres で試してから、**Claude が Supabase の連携（MCP）で本番に流してよい**（2026-12-07 先生の許可）。塾アプリの本番は project `ulsnntrtbclygydczmys`（Tomo0916's Project）。約束：
+  - 流すのは何度流しても壊れない形（`if not exists`・`create or replace`・古い引数の `drop function if exists`）だけ。流したあと関数・列ができたか確かめ、何を流したか短く報告する
+  - テーブルや生徒のデータを消す・まとめて書き換えるなど取り返しのつかない操作は、必ず先に先生に確認する
+  - `sql-practice` のプロジェクト（loorhhcregunatxirand）は先生の指示がない限りさわらない
+  - secret key は今までどおり扱わない（連携はログインでの許可なので鍵はいらない）
 
 - 学習アプリ化（2026-11-30）：ホームに英語／数学／社会のタブ。社会（日本地理）は `src/social/geo.ts`（地図は @svg-maps/japan、CC BY 4.0 なのでクレジットを消さない）。数学の証明問題は `src/math/proof/`（Tomo0916/proof の js から移したもの。`gen.ts` は intro.js の問題づくり部分）。元のアプリを直したら、こちらも合わせる
 - バトル・アバター・表彰・対戦ルーム・学習の記録・宿題・確認テストの SQL は `supabase/battle.sql`（変えたら先生に再実行を頼む）
