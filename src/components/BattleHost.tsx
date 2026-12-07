@@ -45,7 +45,7 @@ import { ArrowLeft, Maximize, Megaphone, Play, Plus, RotateCcw, Square, Swords, 
 import { Play as PlayBoard } from './Battle'
 import { Awards, RankList } from './BattleParts'
 import { BigFx, FeedList, JoinQr, RaidBoard, RaidResult, SkillPanel, SoundToggle, WatchPanel, raidNextSec } from './BattleRaid'
-import { BOSS_NAME, BossArt, CPU_SKINS, bossSkin } from '../boss/art'
+import { BOSS_NAME, BossArt, CPU_SKINS, TEACHER_SKINS, autoSkin, bossSkin } from '../boss/art'
 import { sfx, unlock } from '../fx/sound'
 import { Avatar } from '../avatar/Avatar'
 
@@ -291,15 +291,15 @@ export function BattleHost({ words, onBack }: { words: Word[]; onBack: () => voi
               <FeedList b={b} big max={6} />
             </div>
           )}
-          {teacherIn && b.mode !== 'raid' && (
+          {teacherIn && (
             <section className="host-play">
-              <h3>先生も解く（ライバル）</h3>
+              <h3>先生も解く{b.mode !== 'raid' ? '（ライバル）' : b.boss === 'teacher' ? '（正解の点数が技のエネルギーに）' : '（クラスの仲間として）'}</h3>
               <PlayBoard b={b} range={range} pool={words} myTeam={-1} onWrong={() => {}} onMiss={() => {}} />
             </section>
           )}
           <WatchPanel b={b} />
           <div className="row host-actions">
-            {!teacherIn && b.mode !== 'raid' && (
+            {!teacherIn && (
               <button className="ghost" disabled={busy} onClick={() => void act(() => joinBattle(b.id))}>
                 <Swords size={16} /> 先生も解く
               </button>
@@ -506,7 +506,7 @@ function SetupForm({ words, busy, onBack, onCreate }: { words: Word[]; busy: boo
           <div className="raid-setup">
             <p className="fine">クラス全員でボスを倒します。正解の点がボスへのダメージ、まちがえるとクラスのHPが少しへります。ボスは30秒ごとに攻撃してきます。</p>
             <div className="seg">
-              <button className={s.boss === 'cpu' ? 'on' : ''} onClick={() => set({ boss: 'cpu' })}>
+              <button className={s.boss === 'cpu' ? 'on' : ''} onClick={() => set({ boss: 'cpu', skin: 'auto' })}>
                 モンスター（CPU）
               </button>
               <button className={s.boss === 'teacher' ? 'on' : ''} onClick={() => set({ boss: 'teacher', skin: 'auto' })}>
@@ -522,22 +522,21 @@ function SetupForm({ words, busy, onBack, onCreate }: { words: Word[]; busy: boo
               ))}
             </div>
             <p className="fine">ボスのHPは、参加した生徒それぞれの「これまでのバトルの1分あたりの点」から自動で決めます（やさしい 0.8倍・ふつう 0.95倍・つよい 1.1倍）。</p>
-            {s.boss === 'cpu' && (
-              <div className="boss-pick">
+            <p className="fine">ボスの姿（おまかせ＝{s.boss === 'cpu' ? '教科に合わせて' : 'その日の気分で'}選びます）</p>
+            <div className="boss-pick">
                 <button className={s.skin === 'auto' ? 'on' : ''} onClick={() => set({ skin: 'auto' })}>
                   おまかせ
                 </button>
-                {CPU_SKINS.map((k) => (
+                {(s.boss === 'cpu' ? CPU_SKINS : TEACHER_SKINS).map((k) => (
                   <button key={k} className={s.skin === k ? 'on' : ''} onClick={() => set({ skin: k })}>
                     <BossArt skin={k} size={48} />
                     <small>{BOSS_NAME[k]}</small>
                   </button>
                 ))}
               </div>
-            )}
             <label className="toggle">
               <input type="checkbox" checked={s.gim} onChange={(e) => set({ gim: e.target.checked })} />
-              ボスの仕掛け：弱点（1分ごとに変わる問題の種類はダメージ2倍）・怒り（HPが半分を切ると攻撃が速くなる）・必殺技（10秒前に予告。その間にみんなで攻撃するとひるんで半分）
+              ボスの仕掛け：弱点（1分ごとに変わる問題の種類はダメージ2倍）・怒り（HPが半分を切ると攻撃が速くなる）・必殺技（10秒前に予告。その間にみんなで攻撃するとひるんで半分）・手下（HPが 3/4 と 3/10 で呼ぶ。手下がいる間は、ダメージの半分が手下へ）・封印（45秒から90秒ごとに、1つの種類が20秒使えない）
             </label>
           </div>
         )}
@@ -606,7 +605,7 @@ function SetupForm({ words, busy, onBack, onCreate }: { words: Word[]; busy: boo
       <button
         className="primary big-btn"
         disabled={!ok || busy}
-        onClick={() => onCreate({ subject: s.subject, mode: s.mode, teams: s.teams, ids: s.subject === 'english' ? ids : s.subject === 'social' ? s.regions : [], units: s.units.filter((id) => UNITS.find((u) => u.id === id)?.subject === s.subject), kinds, sec: s.sec, hideLast: s.hideLast && s.sec > 90, title, fun: s.fun, handicap: s.handicap, pick: s.pick, bonus: s.bonus, hold: s.hold, boss: s.boss, level: s.level, skin: s.mode === 'raid' && s.boss === 'cpu' && s.skin !== 'auto' ? s.skin : null, gim: s.gim })}
+        onClick={() => onCreate({ subject: s.subject, mode: s.mode, teams: s.teams, ids: s.subject === 'english' ? ids : s.subject === 'social' ? s.regions : [], units: s.units.filter((id) => UNITS.find((u) => u.id === id)?.subject === s.subject), kinds, sec: s.sec, hideLast: s.hideLast && s.sec > 90, title, fun: s.fun, handicap: s.handicap, pick: s.pick, bonus: s.bonus, hold: s.hold, boss: s.boss, level: s.level, skin: s.mode === 'raid' ? (s.skin !== 'auto' ? s.skin : autoSkin(s.boss, s.subject)) : null, gim: s.gim })}
       >
         バトルを開く（参加の受付を始める）
       </button>
@@ -618,7 +617,7 @@ function SetupForm({ words, busy, onBack, onCreate }: { words: Word[]; busy: boo
 /** 先生の画面の演出と効果音（前の様子と比べて、変わったときだけ） */
 function useBattleFx(b: Battle | null, phase: string | null) {
   const [fx, setFx] = useState<{ key: number; text: string; tone?: string } | null>(null)
-  const prev = useRef<{ id: string; phase: string | null; sec: number; lead: string; feed: number; atk: number; warn: number; win: boolean | null; lastMin: boolean } | null>(null)
+  const prev = useRef<{ id: string; phase: string | null; sec: number; lead: string; feed: number; atk: number; warn: number; win: boolean | null; lastMin: boolean; minion: number; mdown: number; seal: number; hero: number } | null>(null)
   const show = (text: string, tone?: string) => setFx({ key: Date.now() + Math.random(), text, tone })
   useEffect(() => {
     if (!b) return
@@ -661,6 +660,22 @@ function useBattleFx(b: Battle | null, phase: string | null) {
           show(a.flinch ? `ひるんだ！ ダメージ半分（−${a.dmg}）` : `必殺技！ −${a.dmg}`, a.flinch ? 'good' : 'danger')
         } else sfx.hit()
       }
+      if (r?.minion && r.minion.at !== p.minion && r.win == null) {
+        sfx.siren()
+        show('手下があらわれた！ ダメージの半分は手下へ', 'danger')
+      }
+      if (r && (r.mdown ?? 0) > p.mdown) {
+        sfx.flinch()
+        show('手下をたおした！', 'good')
+      }
+      if (r?.seal && r.seal.until !== p.seal && r.win == null) {
+        sfx.hit()
+        show(`封印！ ${KIND_INFO[r.seal.k]?.label ?? r.seal.k}は20秒 点が入らない`, 'danger')
+      }
+      if (r?.hero && r.hero.at !== p.hero && r.win == null) {
+        sfx.skill()
+        show(`ヒーロー指名：${r.hero.name ? playerName(r.hero.name) : ''}！ 次の正解×3`, 'hot')
+      }
       if (r && r.win != null && p.win == null) {
         if (r.win) {
           sfx.fanfare()
@@ -677,7 +692,7 @@ function useBattleFx(b: Battle | null, phase: string | null) {
         sfx.fanfare()
       }
     }
-    prev.current = { id: b.id, phase, sec: phase === 'done' && left <= -4000 ? -2 : sec, lead, feed: Math.max(feedAt, p?.feed ?? 0), atk: Math.max(atkAt, p?.atk ?? 0), warn: warnKey || (p?.warn ?? 0), win: r?.win ?? null, lastMin }
+    prev.current = { id: b.id, phase, sec: phase === 'done' && left <= -4000 ? -2 : sec, lead, feed: Math.max(feedAt, p?.feed ?? 0), atk: Math.max(atkAt, p?.atk ?? 0), warn: warnKey || (p?.warn ?? 0), win: r?.win ?? null, lastMin, minion: r?.minion?.at ?? p?.minion ?? 0, mdown: r?.mdown ?? 0, seal: r?.seal?.until ?? p?.seal ?? 0, hero: r?.hero?.at ?? p?.hero ?? 0 }
   })
   return fx
 }

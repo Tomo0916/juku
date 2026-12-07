@@ -829,3 +829,26 @@ button.small { font-size: 0.8rem; padding: 6px 10px; }
 .walk-nav { justify-content: space-between; }
 .host-play { margin: 16px 0; padding: 12px; border: 2px dashed var(--line); border-radius: 16px; max-width: 520px; }
 .rank-list li.teacher-row { border-left: 6px solid #7a5af8; background: #f3efff; }
+/* ---------- ボス戦の仕掛け（封印・手下・ヒーロー・防御・エネルギー） ---------- */
+.raid-seal { background: #ece6f7; color: #5b3a99; }
+.raid-guard { background: #e3eefc; color: #1f4f99; }
+.raid-hero { background: #fff1c2; color: #8a5a00; }
+.raid-seal, .raid-guard, .raid-hero { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 2px 10px; font-size: 0.85rem; font-weight: 700; }
+.raid-bar.minion span { background: #8a4fd1; }
+.raid-bar.minion small { margin-right: 6px; font-weight: 700; }
+.raid-energy { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; background: #fff1c2; color: #8a5a00; border-radius: 999px; padding: 1px 10px; font-size: 0.9rem; }
+.raid-skills h4 { display: flex; align-items: center; gap: 6px; }
+.raid-sk { display: grid; gap: 4px; width: 150px; align-content: end; }
+.raid-sk select { width: 100%; }
+.raid-sk button { width: 100%; display: grid; gap: 1px; padding: 8px; }
+.raid-cost { color: #8a5a00; }
+.kind-pick button.sealed { opacity: 0.5; background: #ece6f7; }
+.seal-now { text-align: center; background: #ece6f7; color: #5b3a99; border-radius: 10px; padding: 4px; font-weight: 700; margin: 4px 0; }
+.hero-now { text-align: center; background: #fff1c2; color: #8a5a00; border-radius: 10px; padding: 6px; font-weight: 800; margin: 4px 0; }
+/* ---------- ボス図鑑 ---------- */
+.boss-grid { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.boss-grid li { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); text-align: center; }
+.boss-grid li b { font-size: 0.8rem; }
+.boss-grid li small { font-size: 0.7rem; color: var(--ink-2); }
+.boss-grid li.unknown .boss-art { filter: brightness(0); opacity: 0.18; }
+.boss-grid li.won { border-color: #f2c94c; background: #fffaf0; }
