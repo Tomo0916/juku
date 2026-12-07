@@ -157,6 +157,14 @@ create table if not exists public.battle_awards (
 );
 alter table public.battle_awards enable row level security;
 create index if not exists battle_awards_user on public.battle_awards (user_id);
+-- 同率1位は全員表彰する（2026-12-07）：同じ賞を何人でも持てるように、主キーに user_id を入れる
+do $$
+begin
+  if exists (select 1 from pg_constraint c where c.conrelid = 'public.battle_awards'::regclass and c.contype = 'p' and array_length(c.conkey, 1) = 2) then
+    alter table public.battle_awards drop constraint battle_awards_pkey;
+    alter table public.battle_awards add primary key (battle_id, key, user_id);
+  end if;
+end $$;
 
 -- 問題の種類ごとの点数
 create or replace function public.battle_points(p_kind text)
@@ -896,7 +904,7 @@ begin
     if exists (select 1 from public.battle_players where battle_id = p_id and user_id = (a ->> 'user_id')::uuid) then
       insert into public.battle_awards (battle_id, key, user_id)
       values (p_id, left(a ->> 'key', 20), (a ->> 'user_id')::uuid)
-      on conflict (battle_id, key) do update set user_id = excluded.user_id;
+      on conflict do nothing;
     end if;
   end loop;
 end $$;
