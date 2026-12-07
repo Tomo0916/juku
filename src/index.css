@@ -815,3 +815,17 @@ button.small { font-size: 0.8rem; padding: 6px 10px; }
 .result-wait b { font-size: 1.4rem; }
 .publish-box { display: grid; justify-items: center; gap: 8px; text-align: center; margin: 12px 0; padding: 12px; border-radius: 14px; background: var(--accent-soft); }
 .battle-play .big-fx { font-size: clamp(1.2rem, 5.6vw, 2.6rem); padding: 12px 18px; }
+/* ---------- つまずいた問題の解説・先生も解く ---------- */
+.walk { position: fixed; inset: 0; z-index: 60; background: var(--bg, #faf7f2); display: grid; grid-template-rows: auto auto 1fr auto; gap: 16px; padding: 20px clamp(16px, 4vw, 60px); overflow: auto; }
+.walk-top { display: flex; justify-content: space-between; align-items: center; color: var(--ink-2); }
+.walk-q { font-size: clamp(1.4rem, 3.6vw, 2.8rem); font-weight: 800; line-height: 1.4; white-space: pre-wrap; }
+.walk-body { display: grid; gap: 12px; align-content: start; }
+.walk-wrong, .walk-model { display: flex; align-items: baseline; gap: 14px; padding: 12px 18px; border-radius: 14px; font-size: clamp(1.2rem, 3vw, 2.2rem); }
+.walk-wrong { background: #fdecec; color: #b3261e; }
+.walk-model { background: #e6f4ea; color: #1f7a3a; }
+.walk-wrong small, .walk-model small { font-size: 0.9rem; font-weight: 700; flex: none; }
+.walk-wrong span { margin-left: auto; font-size: 1rem; }
+.walk-hint { color: var(--ink-2); font-size: 1.1rem; }
+.walk-nav { justify-content: space-between; }
+.host-play { margin: 16px 0; padding: 12px; border: 2px dashed var(--line); border-radius: 16px; max-width: 520px; }
+.rank-list li.teacher-row { border-left: 6px solid #7a5af8; background: #f3efff; }

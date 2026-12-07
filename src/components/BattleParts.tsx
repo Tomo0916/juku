@@ -15,7 +15,7 @@ export function RankList({ b, big = false, limit }: { b: Battle; big?: boolean; 
   return (
     <ol className={`rank-list ${big ? 'big' : ''} ${hidden ? 'hidden' : ''}`}>
       {shown.map((r, i) => (
-        <li key={r.key} className={`${r.me ? 'me' : ''} ${r.team != null ? `t${r.team}` : ''}`}>
+        <li key={r.key} className={`${r.me ? 'me' : ''} ${r.teacher ? 'teacher-row' : r.team != null ? `t${r.team}` : ''}`}>
           <span className="place">{hidden ? '?' : pl[i]}</span>
           <span className="name">
             {b.mode === 'solo' && <Avatar value={r.avatar} size={big ? 36 : 24} />}

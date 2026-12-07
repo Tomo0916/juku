@@ -430,10 +430,12 @@ begin
   select * into b from public.battles where id = p_id for update;
   if not found or b.status = 'closed' then raise exception 'このバトルは終わりました'; end if;
   if not exists (select 1 from public.battle_players where battle_id = p_id and user_id = auth.uid()) then
-    if b.mode = 'team' then
+    if b.mode = 'team' and public.is_admin() then
+      v_team := -1; -- 先生は、どのチームにも入らない「ライバル」
+    elsif b.mode = 'team' then
       -- 人数のいちばん少ないチームへ。同じなら、強さ（ratings）の合計が低いチームへ
       select t into v_team from generate_series(0, b.teams - 1) t
-      order by (select count(*) from public.battle_players p where p.battle_id = p_id and p.team = t),
+      order by (select count(*) from public.battle_players p where p.battle_id = p_id and p.team = t and not p.is_teacher),
         (select coalesce(sum(coalesce(r.rating, 1000)), 0) from public.battle_players p left join public.ratings r on r.user_id = p.user_id and r.subject = b.subject where p.battle_id = p_id and p.team = t), t
       limit 1;
     end if;
@@ -699,12 +701,18 @@ begin
   if not public.is_admin() then raise exception '講師のみ'; end if;
   return jsonb_build_object(
     'kinds', coalesce((select jsonb_object_agg(kind, jsonb_build_object('n', n, 'ok', ok)) from (
-      select kind, count(*) n, count(*) filter (where ok) ok from public.battle_log where battle_id = p_id group by kind) k), '{}'::jsonb),
+      select kind, count(*) n, count(*) filter (where ok) ok from public.battle_log where battle_id = p_id and not skip group by kind) k), '{}'::jsonb),
+    -- まちがいの例（名前は出さない。同じ答えはまとめて人数）
     'miss', coalesce((select jsonb_agg(m) from (
-      select jsonb_build_object('q', q, 'a', a, 'kind', kind, 'miss', count(*) filter (where not ok), 'n', count(*)) m
-      from public.battle_log where battle_id = p_id and q is not null
-      group by q, a, kind having count(*) filter (where not ok) >= 2
-      order by count(*) filter (where not ok) desc, count(*) desc limit 5) s), '[]'::jsonb)
+      select jsonb_build_object('q', l.q, 'a', l.a, 'kind', l.kind, 'miss', count(*) filter (where not l.ok and not l.skip), 'n', count(*) filter (where not l.skip),
+        'wrong', coalesce((select jsonb_agg(jsonb_build_object('ans', w.ans, 'n', w.n) order by w.n desc) from (
+          select l2.ans, count(*) n from public.battle_log l2
+          where l2.battle_id = p_id and l2.q = l.q and not l2.ok and not l2.skip and l2.ans is not null and l2.ans <> ''
+          group by l2.ans order by count(*) desc limit 4) w), '[]'::jsonb)) m
+      from public.battle_log l join public.battle_players p on p.battle_id = l.battle_id and p.user_id = l.user_id
+      where l.battle_id = p_id and l.q is not null and not p.is_teacher
+      group by l.q, l.a, l.kind having count(*) filter (where not l.ok and not l.skip) >= 1
+      order by count(*) filter (where not l.ok and not l.skip) desc, count(*) desc limit 8) s), '[]'::jsonb)
   );
 end $$;
 

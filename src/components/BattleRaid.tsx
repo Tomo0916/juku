@@ -104,6 +104,7 @@ export function FeedList({ b, max = 5, big = false }: { b: Battle; max?: number;
   const items = (b.feed ?? []).slice(0, max)
   if (!items.length) return null
   const av = new Map(b.players.map((p) => [p.email, p.avatar]))
+  const teachers = new Set(b.players.filter((p) => p.teacher).map((p) => p.email))
   return (
     <section className={`feed ${big ? 'big' : ''}`}>
       <h4>
@@ -113,7 +114,7 @@ export function FeedList({ b, max = 5, big = false }: { b: Battle; max?: number;
         {items.map((f) => (
           <li key={`${f.at}-${f.n}`}>
             <Avatar value={av.get(f.n)} size={big ? 26 : 20} />
-            <b>{playerName(f.n)}</b>
+            <b>{teachers.has(f.n) ? '先生' : playerName(f.n)}</b>
             <span className="fine">{KIND_INFO[f.k]?.label ?? f.k}</span>
             <em>+{f.add}</em>
             {f.w && <span className="raid-weak small">弱点</span>}
