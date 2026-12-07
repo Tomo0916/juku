@@ -12,6 +12,9 @@ import {
   awards,
   adminCreate,
   adminFinish,
+  adminExtend,
+  adminPublish,
+  isPublished,
   adminLatest,
   adminMove,
   adminStart,
@@ -37,7 +40,7 @@ import { SUBJECT_LABEL } from '../battle'
 import type { Word } from '../types'
 import { REGIONS } from '../social/geo'
 import { UNITS } from '../subjects/units'
-import { ArrowLeft, Maximize, Play, Square, Trophy } from '../icons'
+import { ArrowLeft, Maximize, Megaphone, Play, Plus, RotateCcw, Square, Trophy } from '../icons'
 import { Awards, RankList } from './BattleParts'
 import { BigFx, FeedList, JoinQr, RaidBoard, RaidResult, SkillPanel, SoundToggle, WatchPanel, raidNextSec } from './BattleRaid'
 import { BOSS_NAME, BossArt, CPU_SKINS, bossSkin } from '../boss/art'
@@ -64,6 +67,8 @@ interface Setup {
   skin: string
   gim: boolean
   hideLast: boolean
+  /** 結果は先生が「結果を生徒に見せる」を押してから */
+  hold: boolean
   /** 社会：地方（REGIONS の番号） */
   regions: number[]
   fun: boolean
@@ -71,7 +76,10 @@ interface Setup {
   /** 一問一答の単元 */
   units: string[]
 }
-const DEFAULT_SETUP: Setup = { subject: 'english', round: 1, from: 1, to: 100, kinds: [...SUBJECT_KINDS.english], sec: 180, mode: 'team', teams: 2, hideLast: true, regions: [0], fun: true, handicap: false, units: [], boss: 'cpu', level: 'normal', skin: 'auto', gim: true, pick: true, bonus: { ch: true, speed: true, streak: true, last: true } }
+const DEFAULT_SETUP: Setup = { subject: 'english', round: 1, from: 1, to: 100, kinds: [...SUBJECT_KINDS.english], sec: 180, mode: 'team', teams: 2, hideLast: true, regions: [0], fun: true, handicap: false, units: [], boss: 'cpu', level: 'normal', skin: 'auto', gim: true, pick: true, bonus: { ch: true, speed: true, streak: true, last: true }, hold: true }
+type CreateOpts = Parameters<typeof adminCreate>[0]
+const LAST_KEY = 'battle-last-create'
+
 function loadSetup(): Setup {
   try {
     return { ...DEFAULT_SETUP, ...(JSON.parse(localStorage.getItem(SETUP_KEY) ?? 'null') as Partial<Setup> | null) }
@@ -117,6 +125,23 @@ export function BattleHost({ words, onBack }: { words: Word[]; onBack: () => voi
       .catch(() => (sent.current = ''))
   }, [aggregated, b])
 
+  /** 作る（同じ設定で「もう一度」できるように覚えておく） */
+  const createAgain = async (o: CreateOpts) => {
+    try {
+      localStorage.setItem(LAST_KEY, JSON.stringify(o))
+    } catch {
+      /* ignore */
+    }
+    const id = await adminCreate(o)
+    return id ? fetchBattle(id) : null
+  }
+  const lastOpts = (): CreateOpts | null => {
+    try {
+      return JSON.parse(localStorage.getItem(LAST_KEY) ?? 'null') as CreateOpts | null
+    } catch {
+      return null
+    }
+  }
   const act = async (f: () => Promise<Battle | null | void>) => {
     unlock()
     setBusy(true)
@@ -144,7 +169,7 @@ export function BattleHost({ words, onBack }: { words: Word[]; onBack: () => voi
   if (b === undefined) return <div className="center">{err ? `読み込めませんでした：${err}（supabase/battle.sql を実行したか確認してください）` : '読み込み中…'}</div>
 
   if (!b || phase === 'closed')
-    return <SetupForm words={words} busy={busy} onBack={onBack} onCreate={(o) => act(async () => { const id = await adminCreate(o); return id ? fetchBattle(id) : null })} />
+    return <SetupForm words={words} busy={busy} onBack={onBack} onCreate={(o) => act(() => createAgain(o))} />
 
   const full = () => void document.documentElement.requestFullscreen?.().catch(() => {})
   return (
@@ -263,6 +288,11 @@ export function BattleHost({ words, onBack }: { words: Word[]; onBack: () => voi
           )}
           <WatchPanel b={b} />
           <div className="row host-actions">
+            {!(b.mode === 'raid' && b.raid?.win != null) && (
+              <button className="ghost" disabled={busy} onClick={() => void act(() => adminExtend(b.id, 60))}>
+                <Plus size={16} /> 1分のばす
+              </button>
+            )}
             <button
               className="stop-btn"
               disabled={busy}
@@ -290,12 +320,25 @@ export function BattleHost({ words, onBack }: { words: Word[]; onBack: () => voi
               {stats && <StatsView stats={stats} />}
             </>
           )}
+          {!isPublished(b) && msLeft(b) <= -4000 && (
+            <div className="publish-box">
+              <p>生徒の画面は「結果発表を待っています」のままです。みんなで結果を見たら、押してください。</p>
+              <button className="start-btn" disabled={busy} onClick={() => void act(() => adminPublish(b.id))}>
+                <Megaphone size={18} /> 結果を生徒に見せる
+              </button>
+            </div>
+          )}
           <div className="row host-actions">
+            {lastOpts() && (
+              <button className="ghost" disabled={busy} onClick={() => window.confirm('同じ設定で、もう一度バトルを開きますか？（参加の受付から）') && void act(() => createAgain(lastOpts()!))}>
+                <RotateCcw size={16} /> 同じ設定でもう一度
+              </button>
+            )}
             <button className="primary" disabled={busy} onClick={() => void act(async () => (await adminClose(b.id), setB(null)))}>
               バトルを閉じて、次の設定へ
             </button>
           </div>
-          <p className="fine">閉じると、生徒のホームからバトルの案内が消えます。</p>
+          <p className="fine">閉じると、生徒のホームからバトルの案内が消えます（結果も生徒に見えるようになります）。</p>
         </>
       )}
     </div>
@@ -502,6 +545,10 @@ function SetupForm({ words, busy, onBack, onCreate }: { words: Word[]; busy: boo
             最後の1分は順位を隠す（2分以上のとき）
           </label>
         )}
+        <label className="toggle">
+          <input type="checkbox" checked={s.hold} onChange={(e) => set({ hold: e.target.checked })} />
+          結果は、先生が「結果を生徒に見せる」を押してから生徒に出す
+        </label>
       </section>
 
       <section>
@@ -543,7 +590,7 @@ function SetupForm({ words, busy, onBack, onCreate }: { words: Word[]; busy: boo
       <button
         className="primary big-btn"
         disabled={!ok || busy}
-        onClick={() => onCreate({ subject: s.subject, mode: s.mode, teams: s.teams, ids: s.subject === 'english' ? ids : s.subject === 'social' ? s.regions : [], units: s.units.filter((id) => UNITS.find((u) => u.id === id)?.subject === s.subject), kinds, sec: s.sec, hideLast: s.hideLast && s.sec > 90, title, fun: s.fun, handicap: s.handicap, pick: s.pick, bonus: s.bonus, boss: s.boss, level: s.level, skin: s.mode === 'raid' && s.boss === 'cpu' && s.skin !== 'auto' ? s.skin : null, gim: s.gim })}
+        onClick={() => onCreate({ subject: s.subject, mode: s.mode, teams: s.teams, ids: s.subject === 'english' ? ids : s.subject === 'social' ? s.regions : [], units: s.units.filter((id) => UNITS.find((u) => u.id === id)?.subject === s.subject), kinds, sec: s.sec, hideLast: s.hideLast && s.sec > 90, title, fun: s.fun, handicap: s.handicap, pick: s.pick, bonus: s.bonus, hold: s.hold, boss: s.boss, level: s.level, skin: s.mode === 'raid' && s.boss === 'cpu' && s.skin !== 'auto' ? s.skin : null, gim: s.gim })}
       >
         バトルを開く（参加の受付を始める）
       </button>
