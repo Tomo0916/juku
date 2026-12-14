@@ -1093,3 +1093,6 @@ h1, h2, .page-title { font-family: var(--display); }
 .cmd-info small { color: var(--ink-2); }
 .cmd-note { display: flex; align-items: center; gap: 6px; }
 @media (min-width: 900px) { .cmd-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* 下のメニューがあるときは、下にくっつくボタンをメニューの上に */
+.app:has(.tabbar) .start, .app:has(.tabbar) .sticky-btn { bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 5; }
+.app:has(.tabbar) .start { background: var(--bg); padding: 10px 0 6px; box-shadow: 0 -10px 12px -10px rgb(0 0 0 / 0.12); }

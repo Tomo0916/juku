@@ -118,7 +118,7 @@ export function AvatarPage({ words, onBack }: { words: Word[] | null; onBack: ()
             )
           })}
         </div>
-        <p className="fine">確認テストに合格すると Lv が上がり、教科の装備が 木→鉄→銀→金→伝説 と強くなります（見た目だけで、バトルの点数には関係しません）。</p>
+        <p className="fine">確認テスト（単元ボス）に合格すると +50 XP、教科の装備が 木→鉄→銀→金→伝説 と強くなります（見た目だけで、バトルの点数には関係しません）。</p>
       </section>
 
       <section>
