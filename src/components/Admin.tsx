@@ -104,8 +104,8 @@ export function Admin({ me, words, onBack, onBattle, onRecords }: { me: string; 
       <button className="battle-banner host" onClick={onBattle} disabled={!words}>
         <Swords size={28} />
         <span>
-          <b>バトル（英語・数学）</b>
-          <small>範囲・時間を決めて開き、プロジェクターに途中経過と結果を出します</small>
+          <b>バトルの司令室</b>
+          <small>ワンタッチでバトルを開く・今日のバトル・つまずいた問題の解説</small>
         </span>
         <ChevronRight />
       </button>

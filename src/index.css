@@ -1071,3 +1071,25 @@ h1, h2, .page-title { font-family: var(--display); }
 .battle-play .battle-hud { border-radius: 18px; }
 .battle-play .choices.short .choice { min-height: 88px; }
 .next-text > span:nth-of-type(1) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---------- 先生：バトルの司令室 ---------- */
+.command { display: grid; gap: 12px; }
+.cmd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cmd-btn { display: grid; gap: 4px; align-content: start; text-align: left; min-height: 112px; border-radius: 24px; padding: 16px; background: var(--surface); color: var(--ink); box-shadow: 0 6px 0 var(--shade); }
+.cmd-btn small { font-size: 0.75rem; font-weight: 800; color: var(--blue); }
+.cmd-btn b { display: flex; align-items: center; gap: 6px; font-family: var(--display); font-size: 1.35rem; font-weight: 900; }
+.cmd-btn span { font-size: 0.8rem; color: var(--ink-2); }
+.cmd-btn.again { background: var(--accent-strong); color: #fff; box-shadow: 0 6px 0 #8f2f08; }
+.cmd-btn.raid { background: var(--night); color: #fff; box-shadow: 0 6px 0 #15101f; }
+.cmd-btn.again small, .cmd-btn.raid small { color: var(--gold); }
+.cmd-btn.again span, .cmd-btn.raid span { color: rgb(255 255 255 / 0.85); }
+.cmd-btn:not(:disabled):active { transform: translateY(4px); box-shadow: 0 2px 0 var(--shade); }
+.cmd-btn:disabled { opacity: 0.5; }
+.cmd-custom { justify-self: start; display: flex; align-items: center; gap: 6px; }
+.cmd-today { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cmd-today li { display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: 16px; padding: 10px 12px; box-shadow: 0 3px 0 var(--shade); flex-wrap: wrap; }
+.cmd-no { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--ok); color: #fff; display: grid; place-items: center; font-weight: 900; }
+.cmd-info { flex: 1; min-width: 140px; display: grid; }
+.cmd-info small { color: var(--ink-2); }
+.cmd-note { display: flex; align-items: center; gap: 6px; }
+@media (min-width: 900px) { .cmd-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

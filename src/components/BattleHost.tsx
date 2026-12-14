@@ -43,6 +43,7 @@ import { REGIONS } from '../social/geo'
 import { UNITS } from '../subjects/units'
 import { ArrowLeft, Maximize, Megaphone, Play, Plus, RotateCcw, Square, Swords, Trophy } from '../icons'
 import { Play as PlayBoard } from './Battle'
+import { CommandRoom } from './CommandRoom'
 import { Awards, RankList } from './BattleParts'
 import { BigFx, FeedList, JoinQr, RaidBoard, RaidResult, SkillPanel, SoundToggle, WatchPanel, raidNextSec } from './BattleRaid'
 import { BOSS_NAME, BossArt, CPU_SKINS, TEACHER_SKINS, autoSkin, bossSkin } from '../boss/art'
@@ -152,6 +153,8 @@ export function BattleHost({ words, onBack }: { words: Word[]; onBack: () => voi
       return null
     }
   }
+  // 司令室から「細かく決める」を押したとき
+  const [custom, setCustom] = useState(false)
   const act = async (f: () => Promise<Battle | null | void>) => {
     unlock()
     setBusy(true)
@@ -182,7 +185,18 @@ export function BattleHost({ words, onBack }: { words: Word[]; onBack: () => voi
   if (b === undefined) return <div className="center">{err ? `読み込めませんでした：${err}（supabase/battle.sql を実行したか確認してください）` : '読み込み中…'}</div>
 
   if (!b || phase === 'closed')
-    return <SetupForm words={words} busy={busy} onBack={onBack} onCreate={(o) => act(() => createAgain(o))} />
+    return custom || !lastOpts() ? (
+      <SetupForm words={words} busy={busy} onBack={custom && lastOpts() ? () => setCustom(false) : onBack} onCreate={(o) => act(() => createAgain(o))} />
+    ) : (
+      <div className="battle-host">
+        <div className="list-top">
+          <button className="ghost" onClick={onBack}>
+            <ArrowLeft size={18} /> 戻る
+          </button>
+        </div>
+        <CommandRoom last={lastOpts()} busy={busy} onQuick={(o) => void act(() => createAgain(o))} onCustom={() => setCustom(true)} />
+      </div>
+    )
 
   const full = () => void document.documentElement.requestFullscreen?.().catch(() => {})
   return (
@@ -205,7 +219,7 @@ export function BattleHost({ words, onBack }: { words: Word[]; onBack: () => voi
           <div className="host-ready-top">
             <JoinQr />
             <div className="host-big">
-              <span>アプリを開き、ホームの「バトル」の案内から「参加する」</span>
+              <span>アプリを開き、ホームの「次にやること」か、下のメニューのバトルボタンから「参加する」</span>
               <b>参加 {b.players.filter((p) => !p.teacher).length}人</b>
               {b.mode === 'raid' && (
                 <div className="host-boss-preview">
@@ -764,7 +778,7 @@ function StatsView({ stats }: { stats: BattleStats }) {
  * つまずいた問題の解説（SQLアプリと同じ流れ）：問題 → まちがいの例（名前は出さない）→ お手本 → 次の問題。
  * プロジェクターに映して、ボタンかキーボード（→・スペースで次、←で戻る）で進める
  */
-function Walkthrough({ miss, onClose }: { miss: BattleStats['miss']; onClose: () => void }) {
+export function Walkthrough({ miss, onClose }: { miss: BattleStats['miss']; onClose: () => void }) {
   // 1問ごとの場面：0＝問題、1..k＝まちがいの例、k+1＝お手本
   const steps = useMemo(() => miss.flatMap((m, i) => [...Array((m.wrong?.length ?? 0) + 2).keys()].map((st) => ({ i, st }))), [miss])
   const [at, setAt] = useState(0)
