@@ -457,7 +457,7 @@ begin
       select jsonb_agg(jsonb_build_object(
         'user_id', p.user_id, 'email', p.email, 'team', p.team, 'me', p.user_id = v_me,
         'avatar', (select pr.avatar from public.profiles pr where pr.user_id = p.user_id),
-        'lv', 1 + (select count(*) from public.unit_passes u where u.user_id = p.user_id),
+        'lv', public.xp_level(public.xp_total(p.user_id)),
         'title', (select pr.title from public.profiles pr where pr.user_id = p.user_id),
         'score', case when v_hidden and p.user_id <> v_me then null else p.score end,
         'answered', case when v_hidden and p.user_id <> v_me then null else p.answered end,
@@ -939,6 +939,46 @@ begin
 end $$;
 
 -- 自分のアバター・称号・これまでの表彰
+-- XP とレベル（2026-12-14 先生と決めた「案2」）。記録からいつでも同じ値を計算する（別の表は持たない）
+--   正解 1問 +1（練習もバトルも。activity の correct）・バトルに参加 +20・表彰 1つ +30・単元ボス（確認テスト）合格 +50・学習した日 +10
+--   次のレベルまで「今のレベル × 100」。Lv.L になるのに 100 × L(L-1)/2
+create or replace function public.xp_parts(p_user uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'correct', (select coalesce(sum(correct), 0) from public.activity where user_id = p_user),
+    'battles', (select count(*) from public.battle_players bp join public.battles b on b.id = bp.battle_id
+                where bp.user_id = p_user and bp.answered > 0 and not bp.is_teacher and b.end_at is not null and b.end_at < now()),
+    'awards', (select count(*) from public.battle_awards where user_id = p_user),
+    'passes', (select count(*) from public.unit_passes where user_id = p_user),
+    'days', (select count(distinct (created_at at time zone 'Asia/Tokyo')::date) from public.activity where user_id = p_user)
+  );
+$$;
+create or replace function public.xp_total(p_user uuid)
+returns int language sql stable security definer set search_path = public as $$
+  select ((x ->> 'correct')::int + 20 * (x ->> 'battles')::int + 30 * (x ->> 'awards')::int + 50 * (x ->> 'passes')::int + 10 * (x ->> 'days')::int)
+  from (select public.xp_parts(p_user) x) t;
+$$;
+create or replace function public.xp_level(p_xp int)
+returns int language sql immutable as $$
+  select greatest(1, floor((1 + sqrt(1 + 8.0 * greatest(p_xp, 0) / 100)) / 2)::int);
+$$;
+-- 自分の XP（内訳つき）
+create or replace function public.xp_mine()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  v_parts jsonb;
+  v_xp int;
+  v_lv int;
+  v_base int;
+begin
+  if not public.is_allowed() then raise exception 'メンバーのみ'; end if;
+  v_parts := public.xp_parts(auth.uid());
+  v_xp := public.xp_total(auth.uid());
+  v_lv := public.xp_level(v_xp);
+  v_base := 100 * v_lv * (v_lv - 1) / 2;
+  return jsonb_build_object('xp', v_xp, 'lv', v_lv, 'cur', v_xp - v_base, 'need', 100 * v_lv, 'parts', v_parts);
+end $$;
+
 create or replace function public.profile_mine()
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 begin
