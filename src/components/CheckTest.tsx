@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { SolveTop } from './SolveTop'
 import { useFocusMode } from '../focus'
 import { ProbViz } from './ProbViz'
 import { logActivity } from '../activity'
@@ -6,7 +7,7 @@ import { loadProfile } from '../avatar/profile'
 import { CHECK_COUNT, type CheckQ, type CheckUnit, PASS_RATE, makeCheck, sendCheck } from '../checks'
 import { parseAnswer } from '../math/calc'
 import { texHtml } from '../math/tex'
-import { ArrowLeft, Check, Trophy, X } from '../icons'
+import { Check, Trophy, X } from '../icons'
 import { NumPad } from './NumPad'
 import { JapanMap } from '../social/JapanMap'
 import { OKINAWA_VIEW, REGIONS } from '../social/geo'
@@ -18,6 +19,7 @@ export function CheckTest({ unit, onExit }: { unit: CheckUnit; onExit: () => voi
   const [i, setI] = useState(0)
   const [chosen, setChosen] = useState<string | null>(null)
   const [right, setRight] = useState(0)
+  const [marks, setMarks] = useState<boolean[]>([])
   const [val, setVal] = useState('')
   const [result, setResult] = useState<{ pass: boolean; saved: boolean | null } | null>(null)
   const sent = useRef(false)
@@ -26,6 +28,7 @@ export function CheckTest({ unit, onExit }: { unit: CheckUnit; onExit: () => voi
   const answer = (c: string) => {
     if (chosen != null) return
     setChosen(c)
+    setMarks((m) => [...m, c === q.answer])
     if (c === q.answer) setRight((r) => r + 1)
   }
   const next = () => {
@@ -73,6 +76,7 @@ export function CheckTest({ unit, onExit }: { unit: CheckUnit; onExit: () => voi
               setQs(makeCheck(unit))
               setI(0)
               setRight(0)
+              setMarks([])
               setResult(null)
               sent.current = false
             }}
@@ -86,16 +90,8 @@ export function CheckTest({ unit, onExit }: { unit: CheckUnit; onExit: () => voi
   if (!q) return null
   const answered = chosen != null
   return (
-    <div className="drill check-test">
-      <div className="battle-top">
-        <button className="ghost" onClick={() => window.confirm('確認テストをやめますか？') && onExit()}>
-          <ArrowLeft size={18} /> やめる
-        </button>
-        <b>確認テスト：{unit.label}</b>
-        <span className="fine">
-          {i + 1}/{qs.length}
-        </span>
-      </div>
+    <div className="drill check-test solve">
+      <SolveTop title={`単元ボス：${unit.label}`} marks={marks} total={qs.length} cur={i} onExit={() => window.confirm('単元ボス（確認テスト）をやめますか？') && onExit()} />
       <div className="progress-line">
         <i style={{ width: `${(i / qs.length) * 100}%` }} />
       </div>

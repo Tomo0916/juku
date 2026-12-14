@@ -345,7 +345,7 @@ export function Play({ b, range, pool, myTeam, onWrong, onMiss }: { b: B; range:
   const heroMe = !!(b.raid?.hero && b.raid.hero.u === meId && b.raid.hero.until > serverNow(b))
 
   return (
-    <div className="battle-play">
+    <div className="battle-play solve">
       <RivalToast fx={fx} />
       <div className="battle-hud">
         <div className={`hud-time ${left < 10_000 ? 'hurry' : ''}`}>{mmss(left)}</div>

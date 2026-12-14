@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { SolveTop } from './SolveTop'
 import { useFocusMode } from '../focus'
 import { logActivity } from '../activity'
 import { GEO_INFO, type GeoKind, type GeoQ, OKINAWA_VIEW, REGIONS, REGION_ORDER, type RegionKey, makeGeo, regionLabel } from '../social/geo'
 import { JapanMap, MAP_CREDIT } from '../social/JapanMap'
-import { ArrowLeft, Check, MapIcon, X } from '../icons'
+import { Check, MapIcon, X } from '../icons'
 import { UnitList, UnitQuiz } from './UnitQuiz'
 import { UNITS } from '../subjects/units'
 import '../subjects/social'
@@ -164,16 +165,8 @@ function GeoQuiz({ regions, kinds, onExit }: { regions: RegionKey[]; kinds: GeoK
   }
 
   return (
-    <div className="drill">
-      <div className="battle-top">
-        <button className="ghost" onClick={onExit}>
-          <ArrowLeft size={18} /> やめる
-        </button>
-        <b>{GEO_INFO[q.kind].label}</b>
-        <span className="fine">
-          {i + 1}/{qs.length}
-        </span>
-      </div>
+    <div className="drill solve">
+      <SolveTop title={GEO_INFO[q.kind].label} marks={log.map((l) => l.ok)} total={qs.length} cur={i} onExit={onExit} />
       <GeoQuestionView q={q} chosen={chosen} onAnswer={(c) => (setChosen(c), setLog((l) => [...l, { q, ok: c === q.answer }]))} />
       {chosen != null && (
         <button

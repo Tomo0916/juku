@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { SolveTop, shortChoices } from './SolveTop'
 import { useProfile } from '../avatar/profile'
 import { checkUnits, type CheckUnit } from '../checks'
 import { fetchTodayUnit } from '../study'
@@ -12,7 +13,7 @@ import { ProbViz } from './ProbViz'
 
 /** 数式（$…$）があれば KaTeX で */
 const T = ({ s, tex }: { s: string; tex?: boolean }) => (tex ? <span dangerouslySetInnerHTML={{ __html: texHtml(s) }} /> : <>{s}</>)
-import { ArrowLeft, Check, Sword, X } from '../icons'
+import { Check, Sword, X } from '../icons'
 
 const COUNT = 10
 
@@ -83,16 +84,8 @@ export function UnitQuiz({ units, title, onExit }: { units: string[]; title: str
     )
   }
   return (
-    <div className="drill">
-      <div className="battle-top">
-        <button className="ghost" onClick={onExit}>
-          <ArrowLeft size={18} /> やめる
-        </button>
-        <b>{title}</b>
-        <span className="fine">
-          {i + 1}/{qs.length}
-        </span>
-      </div>
+    <div className="drill solve">
+      <SolveTop title={title} marks={log.map((l) => l.ok)} total={qs.length} cur={i} onExit={onExit} />
       <UnitQuestionView q={q} chosen={chosen} onAnswer={(c) => (setChosen(c), setLog((l) => [...l, { q, ok: c === q.answer }]))} />
       {chosen != null && (
         <button
@@ -116,7 +109,7 @@ export function UnitQuestionView({ q, chosen, onAnswer }: { q: UnitQ; chosen: st
       <p className="geo-prompt">
         <T s={q.prompt} tex={q.tex} />
       </p>
-      <div className="choices">
+      <div className={`choices ${shortChoices(q.choices) ? 'short' : ''}`}>
         {q.choices.map((c, k) => {
           const cls = !answered ? '' : c === q.answer ? 'right' : c === chosen ? 'wrong' : 'dim'
           return (

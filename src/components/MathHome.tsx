@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { SolveTop } from './SolveTop'
 import { useFocusMode } from '../focus'
 import { logActivity } from '../activity'
 import { CHOICE_INFO, CHOICE_KINDS, type ChoiceKind, type ChoiceQ, makeChoice } from '../math/more'
@@ -304,6 +305,7 @@ function ChoiceDrill({ kind, onExit }: { kind: ChoiceKind; onExit: () => void })
   const [i, setI] = useState(0)
   const [chosen, setChosen] = useState<string | null>(null)
   const [right, setRight] = useState(0)
+  const [marks, setMarks] = useState<boolean[]>([])
   const logged = useRef(false)
   if (i >= qs.length) {
     if (!logged.current) {
@@ -326,6 +328,7 @@ function ChoiceDrill({ kind, onExit }: { kind: ChoiceKind; onExit: () => void })
               setQs(make())
               setI(0)
               setRight(0)
+              setMarks([])
               setChosen(null)
               logged.current = false
             }}
@@ -339,17 +342,9 @@ function ChoiceDrill({ kind, onExit }: { kind: ChoiceKind; onExit: () => void })
   const q = qs[i]
   const answered = chosen != null
   return (
-    <div className="drill">
-      <div className="battle-top">
-        <button className="ghost" onClick={onExit}>
-          <ArrowLeft size={18} /> やめる
-        </button>
-        <b>{CHOICE_INFO[kind].label}</b>
-        <span className="fine">
-          {i + 1}/{qs.length}
-        </span>
-      </div>
-      <ChoiceView q={q} chosen={chosen} onAnswer={(c) => (setChosen(c), c === q.answer && setRight((r) => r + 1))} />
+    <div className="drill solve">
+      <SolveTop title={CHOICE_INFO[kind].label} marks={marks} total={qs.length} cur={i} onExit={onExit} />
+      <ChoiceView q={q} chosen={chosen} onAnswer={(c) => (setChosen(c), setMarks((m) => [...m, c === q.answer]), c === q.answer && setRight((r) => r + 1))} />
       {answered && (
         <button
           className="primary big-btn"
