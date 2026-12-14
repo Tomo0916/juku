@@ -20,3 +20,6 @@
 - リポジトリ名は 2026-11-30 に englishwords → juku に変更。公開は https://tomo0916.github.io/juku/（base はワークフローがリポジトリ名から自動で決める）。ニックネームのログイン用ドメイン `nick.englishwords.local` は変えない（変えると全員ログインできなくなる）
 - ヨット（`src/math/yacht/`・`Yacht.tsx`・`YachtRoom.tsx`、SQL は battle.sql の yacht_*）は 2026-12-07 先生の指示でしまってある。`src/features.ts` の `YACHT_ENABLED` を true にすると数学のタブに出る（出すときはお知らせも足す）
 - バトルは SQLアプリ（Tomo0916/sql-practice）のバトルに合わせている（2026-12-07）：チーム戦／個人戦／ボス戦（mode raid）。ボス戦の計算はサーバーの `raid_state`（battle_log の時刻から毎回同じ結果）、決着は `raid_check`。先生の技は `admin_battle_act`（acts）。1問ごとの記録 `battle_log`（q・a つき）から先生の「みんながつまずいた問題」`admin_battle_stats`。部品は `BattleRaid.tsx`（盤面・みんなの活躍・参加者の様子・演出・QR・技）、効果音 `src/fx/sound.ts`、ボスの絵 `src/boss/art.tsx`
+- 作り直し（2026-12-14・案C みがいた版、見本は Design の「学習アプリ 作り直しの見本」）：クリーム色・丸い文字（M PLUS Rounded 1c／Zen Maru Gothic）・立体ボタン。下のメニュー `TabBar`（ホーム／練習／バトル／トロフィー／わたし）。ホームは `HomeHub`（次にやること＝バトル→今日の単元→宿題→つづき）、練習は左に教科＋今までの教科ページ、トロフィーは `TrophyPage`。問題を出す部品は `useFocusMode()`（src/focus.ts）を呼ぶと、上のバー・下のメニュー・教科の列がかくれる。解く画面の上の段は `SolveTop`
+- XP とレベル（案2）：正解+1・バトル参加+20・表彰+30・単元ボス合格+50・学習した日+10、次のレベルまで レベル×100。サーバーの `xp_mine`／`xp_total`（記録から毎回計算、表は持たない）。単元の星は `unit_stats_mine` と確認テストの合格（★★★）。今日の単元は `today_unit`（`admin_today_unit_set`）
+- 先生の画面：講師用ページ →「バトルの司令室」（`CommandRoom`：前回の設定 `battle-last-create` でワンタッチ、今日のバトル、つまずいた問題の解説）。授業はほぼバトル
