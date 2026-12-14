@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useFocusMode } from '../focus'
 import { logActivity } from '../activity'
 import { CHOICE_INFO, CHOICE_KINDS, type ChoiceKind, type ChoiceQ, makeChoice } from '../math/more'
 import { texHtml } from '../math/tex'
@@ -170,6 +171,7 @@ export function MathHome({ launch, onLaunched }: { launch?: { calc?: string; uni
 }
 
 function Drill({ kind, dan, onDone }: { kind: CalcKind; dan?: number; onDone: () => void }) {
+  useFocusMode()
   const [q, setQ] = useState<CalcQ>(() => makeCalc(kind, dan))
   const [n, setN] = useState(0)
   const [miss, setMiss] = useState(0)
@@ -296,6 +298,7 @@ export function CalcPrompt({ q, val, shown, hideNote = false }: { q: CalcQ; val:
 
 /** 4択の計算トレーニング（分数・文字式・確率）10問 */
 function ChoiceDrill({ kind, onExit }: { kind: ChoiceKind; onExit: () => void }) {
+  useFocusMode()
   const make = () => Array.from({ length: 10 }, () => makeChoice(kind))
   const [qs, setQs] = useState<ChoiceQ[]>(make)
   const [i, setI] = useState(0)

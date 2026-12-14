@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useFocusMode } from '../focus'
 import { logActivity } from '../activity'
 import { GEO_INFO, type GeoKind, type GeoQ, OKINAWA_VIEW, REGIONS, REGION_ORDER, type RegionKey, makeGeo, regionLabel } from '../social/geo'
 import { JapanMap, MAP_CREDIT } from '../social/JapanMap'
@@ -99,6 +100,7 @@ export function SocialHome({ launch, onLaunched }: { launch?: { regions?: Region
 }
 
 function GeoQuiz({ regions, kinds, onExit }: { regions: RegionKey[]; kinds: GeoKind[]; onExit: () => void }) {
+  useFocusMode()
   const make = () => {
     const k = kinds[Math.floor(Math.random() * kinds.length)]
     return makeGeo(k, regions)

@@ -1547,3 +1547,33 @@ begin
     where p.room_id = p_id and p.user_id = auth.uid() and r.id = p_id and r.status = 'wait';
   end if;
 end $$;
+
+-- ---------- 今日の単元（先生が配る。生徒のホームの「次にやること」に出る。2026-12-14） ----------
+create table if not exists public.today_unit (
+  id int primary key default 1 check (id = 1),
+  subject text,
+  unit text,
+  label text,
+  set_at timestamptz
+);
+insert into public.today_unit (id) values (1) on conflict do nothing;
+alter table public.today_unit enable row level security; -- 直接は読めない（下の関数から）
+
+-- 今日（日本時間）配った単元。きのう以前のものは出さない
+create or replace function public.today_unit_get()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select case when public.is_allowed() and t.unit is not null and (t.set_at at time zone 'Asia/Tokyo')::date = (now() at time zone 'Asia/Tokyo')::date
+    then jsonb_build_object('subject', t.subject, 'unit', t.unit, 'label', t.label, 'at', t.set_at) end
+  from public.today_unit t where t.id = 1;
+$$;
+
+-- 講師：今日の単元を配る（p_unit が null ならやめる）
+create or replace function public.admin_today_unit_set(p_subject text, p_unit text, p_label text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception '講師のみ'; end if;
+  update public.today_unit set subject = left(p_subject, 20), unit = left(p_unit, 60), label = left(p_label, 80),
+    set_at = case when p_unit is null then null else now() end
+  where id = 1;
+  return public.today_unit_get();
+end $$;

@@ -1,5 +1,6 @@
 /** 学習の記録（先生が見る）と宿題。送れなかった記録は端末にためて、あとで送る */
 import { supabase } from './supabase'
+import { rememberStudy } from './study'
 
 export type SubjectKey = 'english' | 'math' | 'social' | 'science' | 'japanese'
 export const SUBJECT_NAME: Record<string, string> = { english: '英語', math: '数学', social: '社会', science: '理科', japanese: '国語' }
@@ -53,6 +54,7 @@ export const onActivity = (f: () => void) => (subs.add(f), () => void subs.delet
 
 export function logActivity(subject: SubjectKey, kind: string, correct: number, total: number, ms?: number) {
   if (total <= 0) return
+  rememberStudy(subject, kind)
   const days = localDays()
   const k = dayKey()
   days[k] = (days[k] ?? 0) + total
