@@ -109,22 +109,30 @@ export function BattleHost({ words, onBack }: { words: Word[]; onBack: () => voi
   const phase = b ? livePhase(b) : null
   useEffect(() => {
     if (!b || phase === 'closed') return
-    const t = setInterval(() => void load(b.id), phase === 'done' ? 5000 : 2000)
+    // 終わってすぐは集計（表彰の記録）があるので、サーバーの結果がそろうまでは2秒ごと
+    const settled = phase === 'done' && b.phase === 'done' && !b.hidden && sent.current === b.id
+    const t = setInterval(() => void load(b.id), settled ? 5000 : 2000)
     return () => clearInterval(t)
-  }, [b?.id, phase, load]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [b?.id, phase, load, b?.phase, b?.hidden]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const t = setInterval(() => tick((n) => n + 1), 250)
     return () => clearInterval(t)
   }, [])
-  // 表彰を記録する（集計が終わってから1回だけ）
+  // 表彰を記録する（集計が終わってから1回だけ）。
+  // サーバーが「終わった」と返した、隠していない結果で計算する（最後の1分を隠す設定のとき、隠れたままの点数で計算しないように）
   const sent = useRef('')
-  const aggregated = !!b && phase === 'done' && msLeft(b) <= -4000
+  const [awardErr, setAwardErr] = useState('')
+  const aggregated = !!b && phase === 'done' && b.phase === 'done' && !b.hidden && msLeft(b) <= -4000 && b.players.some((p) => p.answered != null)
   useEffect(() => {
     if (!b || !aggregated || sent.current === b.id) return
     sent.current = b.id
     void adminAwards(b.id, awards(b))
       .then(() => adminFinalize(b.id))
-      .catch(() => (sent.current = ''))
+      .then(() => setAwardErr(''))
+      .catch((e: Error) => {
+        sent.current = ''
+        setAwardErr(e.message)
+      })
   }, [aggregated, b])
 
   /** 作る（同じ設定で「もう一度」できるように覚えておく） */
@@ -336,6 +344,7 @@ export function BattleHost({ words, onBack }: { words: Word[]; onBack: () => voi
               {stats && <StatsView stats={stats} />}
             </>
           )}
+          {awardErr && <p className="error">表彰の記録がまだできていません（自動でやり直しています）：{awardErr}</p>}
           {!isPublished(b) && msLeft(b) <= -4000 && (
             <div className="publish-box">
               <p>生徒の画面は「結果発表を待っています」のままです。みんなで結果を見たら、押してください。</p>

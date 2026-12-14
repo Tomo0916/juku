@@ -285,7 +285,8 @@ export async function raidCheck(id: string) {
 const isMissingFn = (m: string) => /Could not find the function|PGRST202|does not exist/i.test(m)
 export async function adminAwards(id: string, list: { key: string; userId: string }[]) {
   if (!supabase || !list.length) return
-  await supabase.rpc('admin_battle_awards', { p_id: id, p_awards: list.map((a) => ({ key: a.key, user_id: a.userId })) })
+  const { error } = await supabase.rpc('admin_battle_awards', { p_id: id, p_awards: list.map((a) => ({ key: a.key, user_id: a.userId })) })
+  if (error) throw new Error(error.message)
 }
 export async function adminClose(id: string) {
   if (!supabase) return
@@ -303,7 +304,8 @@ export async function roomClose(id: string) {
 }
 export async function adminFinalize(id: string) {
   if (!supabase) return
-  await supabase.rpc('admin_battle_finalize', { p_id: id })
+  const { error } = await supabase.rpc('admin_battle_finalize', { p_id: id })
+  if (error) throw new Error(error.message)
 }
 export async function adminCreate(o: { subject: Subject; mode: 'team' | 'solo' | 'raid'; teams: number; ids: number[]; kinds: BattleKind[]; sec: number; hideLast: boolean; title: string; fun: boolean; handicap: boolean; units?: string[]; boss?: 'cpu' | 'teacher'; level?: 'easy' | 'normal' | 'hard'; skin?: string | null; gim?: boolean; pick?: boolean; bonus?: Bonus; hold?: boolean }) {
   if (!supabase) return null

@@ -929,6 +929,12 @@ begin
         set rating = round(0.75 * public.ratings.rating + 0.25 * least(3000, p.score / v_avg * 1000)), games = public.ratings.games + 1;
     end loop;
   end if;
+  -- バトルで解いた問題も「学習の記録」に入れる（先生の「生徒の様子」・毎日の目標に数える）
+  insert into public.activity (user_id, email, subject, kind, correct, total, created_at)
+  select bp.user_id, bp.email, b.subject, 'battle', least(bp.correct, bp.answered), bp.answered, b.end_at
+  from public.battle_players bp
+  where bp.battle_id = p_id and bp.answered > 0 and not bp.is_teacher
+    and not exists (select 1 from public.activity ac where ac.user_id = bp.user_id and ac.kind = 'battle' and ac.created_at = b.end_at);
   update public.battles set finalized = true where id = p_id;
 end $$;
 
