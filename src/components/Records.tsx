@@ -32,7 +32,7 @@ export function kindName(kind: string) {
     (MODE_LABEL as Record<string, string>)[kind] ??
     (CALC_INFO as Record<string, { label: string }>)[kind]?.label ??
     (CHOICE_INFO as Record<string, { label: string }>)[kind]?.label ??
-    (kind === 'geo' ? '日本地理' : undefined) ??
+    (kind === 'geo' ? '日本地理' : kind === 'battle' ? 'バトル' : undefined) ??
     UNITS.find((u) => u.id === kind)?.label ??
     (kind.startsWith('check:') ? `確認テスト（${UNITS.find((u) => u.id === kind.slice(6))?.label ?? kind.slice(6)}）` : kind)
   )

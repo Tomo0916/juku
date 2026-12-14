@@ -33,9 +33,23 @@ function loadIndex() {
   if (loading) return loading
   loading = (async () => {
     if (!supabase || !navigator.onLine) return
+    // 絵をまだ置いていないときは、毎回取りに行かない（1日に1回だけ確かめる）
+    const MISS = 'images-miss-at'
+    try {
+      if (!index && Date.now() - Number(localStorage.getItem(MISS) ?? 0) < 86_400_000) return
+    } catch {
+      /* ignore */
+    }
     try {
       const { data } = await supabase.storage.from('images').download('index.json')
-      if (!data) return
+      if (!data) {
+        try {
+          localStorage.setItem(MISS, String(Date.now()))
+        } catch {
+          /* ignore */
+        }
+        return
+      }
       const j = JSON.parse(await data.text()) as ImageIndex
       index = { v: j.v, ids: new Set(j.ids) }
       localStorage.setItem(LS_KEY, JSON.stringify(j))
