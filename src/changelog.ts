@@ -15,6 +15,14 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    id: '2026-12-14-07',
+    date: '2026-12-14',
+    title: '細かいところを直しました',
+    items: [
+      { text: '英単語の「スタート」ボタンが、下のメニューにかくれないようにしました。' },
+    ],
+  },
+  {
     id: '2026-12-14-06',
     date: '2026-12-14',
     title: 'バトルの司令室',
