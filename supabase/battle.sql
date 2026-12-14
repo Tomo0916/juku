@@ -1577,3 +1577,13 @@ begin
   where id = 1;
   return public.today_unit_get();
 end $$;
+
+-- 単元ごとの自分の練習（練習の星に使う）：{unit: {n: 回数, best: いちばんよかった正解率%}}。5問以上の練習だけ数える
+create or replace function public.unit_stats_mine()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select case when public.is_allowed() then coalesce((
+    select jsonb_object_agg(kind, jsonb_build_object('n', n, 'best', best)) from (
+      select kind, count(*) n, max(round(correct * 100.0 / total)) best
+      from public.activity where user_id = auth.uid() and total >= 5 and kind not in ('battle', 'daily', 'mix')
+      group by kind) t), '{}'::jsonb) else '{}'::jsonb end;
+$$;

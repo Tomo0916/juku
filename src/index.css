@@ -1023,3 +1023,23 @@ h1, h2, .page-title { font-family: var(--display); }
 .today-pick { display: flex; gap: 8px; flex-wrap: wrap; }
 .today-pick select { min-height: 44px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); padding: 0 10px; flex: 1 1 140px; min-width: 0; }
 .practice.focus { grid-template-columns: minmax(0, 1fr); }
+
+/* ---------- 練習：単元の一覧（星・単元ボス） ---------- */
+.unit-tools { display: flex; justify-content: flex-end; margin: 4px 0 -4px; }
+.unit-tools .ghost.on { background: var(--ink); color: var(--bg); box-shadow: none; }
+.unit-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.unit-row { display: flex; align-items: stretch; gap: 8px; }
+.unit-go { flex: 1; min-width: 0; display: grid; gap: 4px; text-align: left; background: var(--surface); border-radius: 20px; padding: 12px 14px; box-shadow: 0 4px 0 var(--shade); color: var(--ink); }
+.unit-go:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--shade); }
+.unit-go b { font-size: 0.98rem; line-height: 1.4; }
+.unit-row.today .unit-go { box-shadow: 0 4px 0 var(--accent), inset 0 0 0 2px var(--accent); }
+.unit-row.on .unit-go { background: var(--blue-soft); box-shadow: 0 4px 0 var(--blue), inset 0 0 0 2px var(--blue); }
+.unit-tags { display: flex; gap: 6px; align-items: center; }
+.unit-tags .grade { font-size: 0.7rem; font-weight: 800; color: var(--ink-2); background: var(--surface-2); border-radius: 6px; padding: 1px 6px; }
+.tag-today { font-size: 0.7rem; font-weight: 800; color: #b8440a; background: var(--accent-soft); border-radius: 6px; padding: 1px 6px; }
+.stars { color: #e5a800; font-size: 1rem; letter-spacing: 1px; }
+.stars .off { color: var(--line); }
+.boss-btn { flex: none; width: 64px; display: grid; place-items: center; align-content: center; gap: 2px; border-radius: 20px; background: var(--night); color: var(--gold); font-size: 0.72rem; font-weight: 800; box-shadow: 0 4px 0 #15101f; }
+.boss-btn.won { background: var(--gold); color: #3d2a00; box-shadow: 0 4px 0 #c79415; }
+.boss-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #15101f; }
+.check-overlay { position: fixed; inset: 0; z-index: 40; overflow-y: auto; background: var(--bg); padding-top: env(safe-area-inset-top); }

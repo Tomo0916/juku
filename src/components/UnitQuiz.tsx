@@ -1,13 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useProfile } from '../avatar/profile'
+import { checkUnits, type CheckUnit } from '../checks'
+import { fetchTodayUnit } from '../study'
+import { starsOf, useUnitStats } from '../stars'
+import { CheckTest } from './CheckTest'
 import { useFocusMode } from '../focus'
 import { logActivity } from '../activity'
-import { UNITS, type UnitQ, type UnitSubject, makeUnitQ, unitSize } from '../subjects/units'
+import { UNITS, type UnitQ, type UnitSubject, makeUnitQ } from '../subjects/units'
 import { texHtml } from '../math/tex'
 import { ProbViz } from './ProbViz'
 
 /** 数式（$…$）があれば KaTeX で */
 const T = ({ s, tex }: { s: string; tex?: boolean }) => (tex ? <span dangerouslySetInnerHTML={{ __html: texHtml(s) }} /> : <>{s}</>)
-import { ArrowLeft, Check, X } from '../icons'
+import { ArrowLeft, Check, Sword, X } from '../icons'
 
 const COUNT = 10
 
@@ -142,38 +147,83 @@ export function UnitList({ subject, fields, onPlay }: { subject: UnitSubject; fi
   const list = UNITS.filter((u) => u.subject === subject && (!fields || fields.includes(u.field)))
   const groups = useMemo(() => [...new Set(list.map((u) => u.field))], [list])
   const [picked, setPicked] = useState<string[]>([])
-  const setPlaying = (p: { units: string[]; title: string }) => onPlay(p.units, p.title)
+  const [mixing, setMixing] = useState(false)
+  const [boss, setBoss] = useState<CheckUnit | null>(null)
+  const [today, setToday] = useState<string | null>(null)
+  const stats = useUnitStats()
+  const prof = useProfile()
+  const passes = prof.passes ?? {}
+  useEffect(() => {
+    void fetchTodayUnit().then((t) => setToday(t?.unit ?? null))
+  }, [])
+  // 単元ボス：画面いっぱいに出す（数学のページなど、ほかの部品の上に重ねる）
+  if (boss)
+    return (
+      <div className="check-overlay app">
+        <CheckTest unit={boss} onExit={() => setBoss(null)} />
+      </div>
+    )
+  const openBoss = (id: string) => {
+    const c = checkUnits([]).find((x) => x.id === `unit:${id}`)
+    if (c) setBoss(c)
+  }
   return (
     <>
+      <div className="unit-tools">
+        <button className={`ghost small ${mixing ? 'on' : ''}`} onClick={() => (setMixing(!mixing), setPicked([]))}>
+          {mixing ? 'まぜるのをやめる' : 'いくつか選んでまぜる'}
+        </button>
+      </div>
       {groups.map((g) => (
         <section key={g} className="subject-section">
           <h3>{g}</h3>
-          <div className="unit-grid">
+          <ul className="unit-rows">
             {list
               .filter((u) => u.field === g)
-              .map((u) => (
-                <div key={u.id} className={`unit-card ${picked.includes(u.id) ? 'on' : ''}`}>
-                  <button className="unit-main" onClick={() => setPlaying({ units: [u.id], title: u.label })}>
-                    <span className="grade">{u.grade}</span>
-                    <b>{u.label}</b>
-                    <small>{u.gen ? '毎回ちがう問題（自動）' : `${unitSize(u)}から10問`}</small>
-                  </button>
-                  <label className="unit-pick">
-                    <input type="checkbox" checked={picked.includes(u.id)} onChange={() => setPicked(picked.includes(u.id) ? picked.filter((x) => x !== u.id) : [...picked, u.id])} />
-                    まぜる
-                  </label>
-                </div>
-              ))}
-          </div>
+              .map((u) => {
+                const st = starsOf(u.id, stats, passes)
+                const on = picked.includes(u.id)
+                return (
+                  <li key={u.id} className={`unit-row ${today === u.id ? 'today' : ''} ${on ? 'on' : ''}`}>
+                    <button
+                      className="unit-go"
+                      onClick={() =>
+                        mixing ? setPicked(on ? picked.filter((x) => x !== u.id) : [...picked, u.id]) : onPlay([u.id], u.label)
+                      }
+                      aria-pressed={mixing ? on : undefined}
+                    >
+                      <span className="unit-tags">
+                        <span className="grade">{u.grade}</span>
+                        {today === u.id && <span className="tag-today">先生が配った</span>}
+                      </span>
+                      <b>{u.label}</b>
+                      <span className="stars" aria-label={`星${st}つ`}>
+                        {'★★★'.slice(0, st)}
+                        <span className="off">{'★★★'.slice(0, 3 - st)}</span>
+                      </span>
+                    </button>
+                    {!mixing && (
+                      <button className={`boss-btn ${st === 3 ? 'won' : ''}`} onClick={() => openBoss(u.id)} aria-label={`${u.label}の単元ボス（確認テスト）`}>
+                        <Sword size={18} />
+                        {st === 3 ? '合格' : 'ボス'}
+                      </button>
+                    )}
+                  </li>
+                )
+              })}
+          </ul>
         </section>
       ))}
-      {picked.length > 1 && (
-        <button className="primary big-btn sticky-btn" onClick={() => setPlaying({ units: picked, title: `${picked.length}単元のミックス` })}>
-          選んだ{picked.length}単元をまぜて10問
+      {mixing && picked.length > 0 && (
+        <button className="primary big-btn sticky-btn" disabled={picked.length < 2} onClick={() => setPlaying(picked)}>
+          {picked.length < 2 ? 'もう1つ選んでね' : `選んだ${picked.length}単元をまぜて10問`}
         </button>
       )}
     </>
   )
+  function setPlaying(ids: string[]) {
+    onPlay(ids, `${ids.length}単元のミックス`)
+  }
 }
 
 /** 理科・国語のホーム：単元の一覧と練習（宿題から来たらすぐ始める） */
