@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useFocusMode } from '../focus'
 import { ProbViz } from './ProbViz'
 import { logActivity } from '../activity'
 import { loadProfile } from '../avatar/profile'
@@ -12,6 +13,7 @@ import { OKINAWA_VIEW, REGIONS } from '../social/geo'
 
 /** 確認テスト（10問・8割で合格） */
 export function CheckTest({ unit, onExit }: { unit: CheckUnit; onExit: () => void }) {
+  useFocusMode()
   const [qs, setQs] = useState<CheckQ[]>(() => makeCheck(unit))
   const [i, setI] = useState(0)
   const [chosen, setChosen] = useState<string | null>(null)

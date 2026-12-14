@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useFocusMode } from '../focus'
 import { logActivity } from '../activity'
 import { UNITS, type UnitQ, type UnitSubject, makeUnitQ, unitSize } from '../subjects/units'
 import { texHtml } from '../math/tex'
@@ -12,6 +13,7 @@ const COUNT = 10
 
 /** 一問一答の練習（10問。まちがえた問題はやり直せる） */
 export function UnitQuiz({ units, title, onExit }: { units: string[]; title: string; onExit: () => void }) {
+  useFocusMode()
   const subject = (UNITS.find((u) => u.id === units[0])?.subject ?? 'social') as UnitSubject
   const make = () => {
     const out: UnitQ[] = []

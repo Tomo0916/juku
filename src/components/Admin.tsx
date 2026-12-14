@@ -4,6 +4,7 @@ import { loadFixedNames } from '../names'
 import { supabase } from '../supabase'
 import type { Word } from '../types'
 import { AdminReports } from './AdminReports'
+import { TodayUnitPanel } from './TodayUnitPanel'
 import { ArrowLeft, ChevronRight, ClipboardList, Play, Square, Swords } from '../icons'
 
 type Request = { email: string; status: 'pending' | 'rejected'; created_at: string }
@@ -117,6 +118,8 @@ export function Admin({ me, words, onBack, onBattle, onRecords }: { me: string; 
         </span>
         <ChevronRight />
       </button>
+
+      <TodayUnitPanel />
 
       {/* ---------- 新規登録の受付 ---------- */}
       <section className={`signup-panel ${open ? 'on' : 'off'}`}>

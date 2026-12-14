@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AV, AV_EMPTY_CELLS, AV_TEMPLATES, PALETTE, SPECIAL, SPECIAL_NEED, TEMPLATE_LABEL, avCells, avCss, avEncode, avFill, specialsIn } from '../avatar/av'
 import { Avatar } from '../avatar/Avatar'
-import { awardName, DEFAULT_AVATAR, TITLES, loadProfile, saveProfile, trophyCount, useProfile } from '../avatar/profile'
+import { DEFAULT_AVATAR, TITLES, loadProfile, saveProfile, trophyCount, useProfile } from '../avatar/profile'
 import { ArrowLeft, BookOpen, Brush, ChevronRight, Lock, Shield, Sword, Trophy, Wand } from '../icons'
-import { GEAR, TIERS, type CheckSubject, type CheckUnit, checkUnits, levelOf, tierOf } from '../checks'
+import { GEAR, TIERS, type CheckSubject, type CheckUnit, checkUnits, tierOf } from '../checks'
 import { SUBJECT_NAME } from '../activity'
 import type { Word } from '../types'
 import { CheckTest } from './CheckTest'
-import { BossBook } from './BossBook'
+import { useXp } from '../xp'
 
 type Tool = 'pen' | 'fill' | 'erase'
 const DRAFT = 'avatar-draft-v1'
@@ -15,6 +15,7 @@ const DRAFT = 'avatar-draft-v1'
 /** マイページ：アバターを描く・称号を選ぶ・これまでの表彰 */
 export function AvatarPage({ words, onBack }: { words: Word[] | null; onBack: () => void }) {
   const prof = useProfile()
+  const xp = useXp()
   const total = trophyCount(prof)
   const [cells, setCells] = useState<string[]>(() => avCells(localStorage.getItem(DRAFT)) ?? avCells(prof.avatar ?? DEFAULT_AVATAR)!)
   const [title, setTitle] = useState(prof.title ?? 'rookie')
@@ -94,7 +95,7 @@ export function AvatarPage({ words, onBack }: { words: Word[] | null; onBack: ()
           <p className="trophy-count">
             <Trophy size={18} /> トロフィー {total}個
           </p>
-          <p className="lv">Lv.{levelOf(passes)}</p>
+          <p className="lv">Lv.{xp?.lv ?? 1}</p>
         </div>
       </section>
 
@@ -219,33 +220,6 @@ export function AvatarPage({ words, onBack }: { words: Word[] | null; onBack: ()
         {msg && <p className="fine save-msg">{msg}</p>}
       </section>
 
-      <BossBook />
-
-      <section>
-        <h3>これまでの表彰</h3>
-        {total === 0 ? (
-          <p className="fine">バトルで表彰されると、ここにトロフィーがたまります。</p>
-        ) : (
-          <ul className="award-tally">
-            {Object.entries(prof.awards).map(([k, n]) => (
-              <li key={k}>
-                <b>{awardName(k)}</b> × {n}
-              </li>
-            ))}
-          </ul>
-        )}
-        <details>
-          <summary className="fine">称号のもらい方</summary>
-          <ul className="fine">
-            {TITLES.map((t) => (
-              <li key={t.id}>
-                {t.label}：{t.how}
-                {t.ok(prof.awards, total) ? ' ✓' : ''}
-              </li>
-            ))}
-          </ul>
-        </details>
-      </section>
     </div>
   )
 }

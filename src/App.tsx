@@ -21,24 +21,27 @@ import './subjects/science'
 import './subjects/japanese'
 import { UnitsHome } from './components/UnitQuiz'
 import { Records } from './components/Records'
-import { type Assignment, logActivity, setCurrentAssignment, flushActivity } from './activity'
+import { type Assignment, logActivity, setCurrentAssignment, flushActivity, SUBJECT_NAME } from './activity'
 import type { GeoKind, RegionKey } from './social/geo'
 import { AvatarPage } from './components/AvatarPage'
-import { Avatar } from './avatar/Avatar'
 import { loadProfile, useProfile } from './avatar/profile'
 import { loadFixedNames } from './names'
 import { BattleHost } from './components/BattleHost'
-import { BattleBanner } from './components/BattleParts'
 import { loadWords } from './data'
 import { resetAll, sync } from './progress'
 import { setVocab, shuffle, supports } from './quiz'
 import { setSettings, useSettings } from './settings'
 import { SaveAudio } from './components/SaveAudio'
 import { availableVoices, clearAudioCache, playWord } from './speech'
-import { fixedName, loginName } from './account'
+import { displayName, fixedName, loginName } from './account'
 import { supabase } from './supabase'
 import type { Answer, Mode, Question, Word } from './types'
-import { ArrowLeft, Bell, ChevronRight, Settings, Users } from './icons'
+import { ArrowLeft, Bell, Settings } from './icons'
+import { HomeHub } from './components/HomeHub'
+import { TabBar, type Tab } from './components/TabBar'
+import { TrophyPage } from './components/TrophyPage'
+import { useCurrentBattle } from './useCurrentBattle'
+import { useStudying } from './focus'
 
 /** 端末に保存されているログイン（Supabase が保存したもの）。電波がないときの起動用 */
 function savedSession(): Session | null {
@@ -91,6 +94,8 @@ type View =
   | { kind: 'me' }
   | { kind: 'room' }
   | { kind: 'records' }
+  | { kind: 'practice' }
+  | { kind: 'trophy' }
 
 const ALL_MODES: Mode[] = ['en2ja', 'ja2en', 'cloze', 'order', 'spell', 'forms']
 
@@ -148,7 +153,10 @@ export default function App() {
   }, [])
 
   // メンバー（許可リストに入っている）か・講師か。まだなら登録を申請する（受付中なら自動承認）
-  const [member, setMember] = useState<{ allowed: boolean; admin: boolean } | null>(null)
+  const [member, setMember] = useState<{
+    allowed: boolean
+    admin: boolean
+  } | null>(null)
   const [recheck, setRecheck] = useState(0)
   const uid = session?.user.id
   useEffect(() => {
@@ -200,7 +208,7 @@ export default function App() {
     }
   }, [member?.admin, badgeTick])
 
-  const profile = useProfile()
+  useProfile()
   const canLoad = !supabase || (!!session && !!member?.allowed)
   useEffect(() => {
     if (canLoad && supabase) void loadProfile()
@@ -222,10 +230,22 @@ export default function App() {
 
   const logEnglish = (answers: Answer[], mode: string) => {
     if (!answers.length) return
-    logActivity('english', mode, answers.filter((a) => a.correct).length, answers.length, answers.reduce((t, a) => t + a.ms, 0))
+    logActivity(
+      'english',
+      mode,
+      answers.filter((a) => a.correct).length,
+      answers.length,
+      answers.reduce((t, a) => t + a.ms, 0),
+    )
   }
   // 宿題をタップしたとき
-  const [launch, setLaunch] = useState<{ calc?: string; regions?: RegionKey[]; kinds?: GeoKind[]; unit?: string; n: number } | null>(null)
+  const [launch, setLaunch] = useState<{
+    calc?: string
+    regions?: RegionKey[]
+    kinds?: GeoKind[]
+    unit?: string
+    n: number
+  } | null>(null)
   const launchHomework = (a: Assignment) => {
     setCurrentAssignment(a.id)
     const sp = a.spec
@@ -236,7 +256,13 @@ export default function App() {
     }
     if (a.subject === 'math' || a.subject === 'social' || a.subject === 'science' || a.subject === 'japanese') {
       setSubject(a.subject)
-      setLaunch({ calc: sp.calc, regions: sp.regions as RegionKey[], kinds: sp.kinds as GeoKind[], unit: sp.unit, n: Date.now() })
+      setLaunch({
+        calc: sp.calc,
+        regions: sp.regions as RegionKey[],
+        kinds: sp.kinds as GeoKind[],
+        unit: sp.unit,
+        n: Date.now(),
+      })
     }
   }
   useEffect(() => {
@@ -248,10 +274,27 @@ export default function App() {
     const questions = ws.map((w) => {
       if (mode !== 'mix') return { word: w, mode }
       const ok = ALL_MODES.filter((m) => supports(w, m) && m !== 'forms')
-      return { word: w, mode: ok[Math.floor(Math.random() * ok.length)] ?? 'en2ja' }
+      return {
+        word: w,
+        mode: ok[Math.floor(Math.random() * ok.length)] ?? 'en2ja',
+      }
     })
     if (questions.length) setView({ kind: 'quiz', questions, mode })
   }
+
+  const current = useCurrentBattle(canLoad)
+  const studying = useStudying()
+  const TAB_OF: Partial<Record<View['kind'], Tab | null>> = {
+    home: 'home',
+    practice: 'practice',
+    trophy: 'trophy',
+    me: 'me',
+    room: 'battle',
+    news: null,
+    settings: null,
+    list: null,
+  }
+  const tab = TAB_OF[view.kind]
 
   if (!authReady) return <div className="center">読み込み中…</div>
   if (supabase && !session) return <Login />
@@ -260,24 +303,23 @@ export default function App() {
 
   return (
     <div className="app">
-      {view.kind !== 'quiz' && view.kind !== 'battle' && view.kind !== 'battleHost' && (
+      {view.kind !== 'quiz' && view.kind !== 'battle' && view.kind !== 'battleHost' && !studying && (
         <header className="topbar">
           <button className="brand" onClick={() => setView({ kind: 'home' })}>
             <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width={28} height={28} />
             学習アプリ
           </button>
-          {supabase && (
-            <button className="ghost me-btn" onClick={() => setView({ kind: 'me' })} aria-label="マイページ（アバター）">
-              <Avatar value={profile.avatar} size={28} />
-            </button>
-          )}
           {member?.admin && (
             <button className="ghost teacher-btn" onClick={() => setView({ kind: 'admin' })}>
               講師
               {teacherBadge > 0 && <span className="count-badge">{teacherBadge}</span>}
             </button>
           )}
-          <button className={`ghost news-btn ${member?.admin ? '' : 'solo'}`} onClick={() => (setView({ kind: 'news' }), setUnread(false))} aria-label="お知らせ">
+          <button
+            className={`ghost news-btn ${member?.admin ? '' : 'solo'}`}
+            onClick={() => (setView({ kind: 'news' }), setUnread(false))}
+            aria-label="お知らせ"
+          >
             <Bell />
             {unread && <span className="dot" />}
           </button>
@@ -289,35 +331,73 @@ export default function App() {
       <main>
         {error && <p className="error">単語データを読み込めませんでした：{error}</p>}
         {!words && !error && <div className="center">単語データを読み込み中…</div>}
-        {words && view.kind === 'home' && supabase && <BattleBanner onOpen={(id) => setView({ kind: 'battle', id })} />}
-        {view.kind === 'home' && <DailyCard words={words} />}
         {view.kind === 'home' && (
-          <div className="subject-tabs" role="tablist">
-            {(['english', 'math', 'social', 'science', 'japanese'] as const).map((sub) => (
-              <button key={sub} role="tab" aria-selected={subject === sub} className={subject === sub ? 'on' : ''} onClick={() => setSubject(sub)}>
-                {sub === 'english' ? '英語' : sub === 'math' ? '数学' : sub === 'social' ? '社会' : sub === 'science' ? '理科' : '国語'}
-              </button>
-            ))}
+          <HomeHub
+            name={displayName(session?.user.email) || 'ゲスト'}
+            battle={current}
+            onBattle={(id) => setView({ kind: 'battle', id })}
+            onUnit={(sj, unit) => {
+              if (sj === 'math' || sj === 'social' || sj === 'science' || sj === 'japanese') setSubject(sj)
+              setLaunch({ unit, n: Date.now() })
+              setView({ kind: 'practice' })
+            }}
+            onHomework={(a) => {
+              launchHomework(a)
+              if (a.subject !== 'english') setView({ kind: 'practice' })
+            }}
+            onSubject={(sj) => {
+              if (sj === 'english' || sj === 'math' || sj === 'social' || sj === 'science' || sj === 'japanese') setSubject(sj)
+              setView({ kind: 'practice' })
+            }}
+            onTrophy={() => setView({ kind: 'trophy' })}
+            onMe={() => setView({ kind: 'me' })}
+          />
+        )}
+        {view.kind === 'home' && <DailyCard words={words} />}
+        {view.kind === 'trophy' && <TrophyPage />}
+        {words && view.kind === 'records' && <Records words={words} onBack={() => setView({ kind: 'admin' })} />}
+        {words && view.kind === 'room' && <RoomPage words={words} onOpen={(id) => setView({ kind: 'battle', id })} onBack={() => setView({ kind: 'home' })} />}
+        {view.kind === 'practice' && (
+          <div className={`practice ${studying ? 'focus' : ''}`}>
+            {!studying && (
+              <nav className="subject-rail" aria-label="教科">
+                {(['english', 'math', 'social', 'science', 'japanese'] as const).map((sub) => (
+                  <button
+                    key={sub}
+                    className={`rail-btn s-${sub} ${subject === sub ? 'on' : ''}`}
+                    aria-current={subject === sub ? 'true' : undefined}
+                    onClick={() => setSubject(sub)}
+                  >
+                    <span className="rail-icon">{SUBJECT_NAME[sub][0]}</span>
+                    {SUBJECT_NAME[sub]}
+                  </button>
+                ))}
+              </nav>
+            )}
+            <div className="practice-main">
+              {supabase && <HomeworkCard onLaunch={launchHomework} />}
+              {subject === 'math' && <MathHome launch={launch?.calc || launch?.unit ? launch : null} onLaunched={() => setLaunch(null)} />}
+              {subject === 'science' && (
+                <UnitsHome
+                  subject="science"
+                  intro="教科書（啓林館「未来へひろがるサイエンス」）の章ごとの一問一答。単元を選ぶと10問、「まぜる」で複数の単元をまぜられます。"
+                  launch={launch?.unit ? launch : null}
+                  onLaunched={() => setLaunch(null)}
+                />
+              )}
+              {subject === 'japanese' && (
+                <UnitsHome
+                  subject="japanese"
+                  intro="教科書（光村図書「国語」）の文法・漢字・言葉・古典の一問一答。単元を選ぶと10問。"
+                  launch={launch?.unit ? launch : null}
+                  onLaunched={() => setLaunch(null)}
+                />
+              )}
+              {subject === 'social' && <SocialHome launch={launch?.regions?.length || launch?.unit ? launch : null} onLaunched={() => setLaunch(null)} />}
+              {words && subject === 'english' && <Home words={words} onStart={start} onList={(round) => setView({ kind: 'list', round })} />}
+            </div>
           </div>
         )}
-        {view.kind === 'home' && supabase && (
-          <button className="room-card" onClick={() => setView({ kind: 'room' })}>
-            <Users size={20} /> 友だちと対戦（対戦ルーム）
-            <ChevronRight size={18} />
-          </button>
-        )}
-        {words && view.kind === 'room' && <RoomPage words={words} onOpen={(id) => setView({ kind: 'battle', id })} onBack={() => setView({ kind: 'home' })} />}
-        {view.kind === 'home' && supabase && <HomeworkCard onLaunch={launchHomework} />}
-        {view.kind === 'home' && subject === 'math' && <MathHome launch={launch?.calc || launch?.unit ? launch : null} onLaunched={() => setLaunch(null)} />}
-        {view.kind === 'home' && subject === 'science' && (
-          <UnitsHome subject="science" intro="教科書（啓林館「未来へひろがるサイエンス」）の章ごとの一問一答。単元を選ぶと10問、「まぜる」で複数の単元をまぜられます。" launch={launch?.unit ? launch : null} onLaunched={() => setLaunch(null)} />
-        )}
-        {view.kind === 'home' && subject === 'japanese' && (
-          <UnitsHome subject="japanese" intro="教科書（光村図書「国語」）の文法・漢字・言葉・古典の一問一答。単元を選ぶと10問。" launch={launch?.unit ? launch : null} onLaunched={() => setLaunch(null)} />
-        )}
-        {view.kind === 'home' && subject === 'social' && <SocialHome launch={launch?.regions?.length || launch?.unit ? launch : null} onLaunched={() => setLaunch(null)} />}
-        {words && view.kind === 'records' && <Records words={words} onBack={() => setView({ kind: 'admin' })} />}
-        {words && view.kind === 'home' && subject === 'english' && <Home words={words} onStart={start} onList={(round) => setView({ kind: 'list', round })} />}
         {words && view.kind === 'battle' && (
           <Battle id={view.id} words={words} onExit={() => setView({ kind: 'home' })} onPractice={(ids) => start({ mode: 'en2ja', ids })} />
         )}
@@ -342,7 +422,15 @@ export default function App() {
         {words && view.kind === 'list' && <WordList words={words} round={view.round} onBack={() => setView({ kind: 'home' })} />}
         {view.kind === 'me' && <AvatarPage words={words} onBack={() => setView({ kind: 'home' })} />}
         {view.kind === 'news' && <News admin={!!member?.admin} onBack={() => setView({ kind: 'home' })} />}
-        {view.kind === 'admin' && session && <Admin me={session.user.email ?? ''} words={words} onBattle={() => setView({ kind: 'battleHost' })} onRecords={() => setView({ kind: 'records' })} onBack={() => (setView({ kind: 'home' }), setBadgeTick((n) => n + 1))} />}
+        {view.kind === 'admin' && session && (
+          <Admin
+            me={session.user.email ?? ''}
+            words={words}
+            onBattle={() => setView({ kind: 'battleHost' })}
+            onRecords={() => setView({ kind: 'records' })}
+            onBack={() => (setView({ kind: 'home' }), setBadgeTick((n) => n + 1))}
+          />
+        )}
         {view.kind === 'settings' && (
           <div className="settings">
             <h2>設定</h2>
@@ -432,7 +520,8 @@ export default function App() {
             )}
             {session && (
               <p className="fine">
-                ログイン中：{loginName(session.user.email)}{fixedName(session.user.email) ? `（表示名：${fixedName(session.user.email)}）` : ''}
+                ログイン中：{loginName(session.user.email)}
+                {fixedName(session.user.email) ? `（表示名：${fixedName(session.user.email)}）` : ''}
                 <button className="link" onClick={() => supabase?.auth.signOut()}>
                   ログアウト
                 </button>
@@ -455,6 +544,16 @@ export default function App() {
           </div>
         )}
       </main>
+      {tab !== undefined && !studying && (
+        <TabBar
+          tab={tab}
+          live={!!current}
+          onTab={(t) => {
+            if (t === 'battle') return setView(current ? { kind: 'battle', id: current.id } : { kind: 'room' })
+            setView({ kind: t })
+          }}
+        />
+      )}
     </div>
   )
 }

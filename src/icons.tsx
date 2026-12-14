@@ -276,3 +276,15 @@ export const Megaphone = (p: IconProps) => (
     <path d="m3 11 18-5v12L3 14v-3z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
   </svg>
 )
+
+export const Home = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M3 11 12 4l9 7" /><path d="M5 10v10h14V10" />
+  </svg>
+)
+
+export const User = (p: IconProps) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" />
+  </svg>
+)

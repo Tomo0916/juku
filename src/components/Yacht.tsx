@@ -1,6 +1,7 @@
 /**
  * ヨット：確率トレーニング（ゲームの場面から・難しさは自動）と、ひとりでヨット（ランキングつき）。
  */
+import { useFocusMode } from '../focus'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { logActivity } from '../activity'
 import { texHtml } from '../math/tex'
@@ -114,6 +115,7 @@ const LEVELS: { label: string; target: number | null }[] = [
 const COUNT = 10
 
 export function YachtQuiz({ onExit }: { onExit: () => void }) {
+  useFocusMode()
   const [lv, setLv] = useState<number | null>(null)
   const [rating, setRating] = useState(loadRating)
   const [q, setQ] = useState<YQ | null>(null)
@@ -242,6 +244,7 @@ const QUIZ_LABEL: Record<QuizMode, string> = { off: 'なし', some: 'ときど�
 const r6 = () => 1 + Math.floor(Math.random() * 6)
 
 export function YachtGame({ onExit }: { onExit: () => void }) {
+  useFocusMode()
   const [quizMode, setQuizMode] = useState<QuizMode>('some')
   const [started, setStarted] = useState(false)
   const [sheet, setSheet] = useState<Sheet>({})
