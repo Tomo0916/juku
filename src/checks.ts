@@ -20,6 +20,8 @@ export interface CheckQ {
   /** 数式（$…$）を含む */
   tex?: boolean
   figure?: string
+  /** 国旗（ISO 2文字） */
+  flag?: string
   /** 解説の図（確率） */
   viz?: Viz
   geo?: GeoQ
@@ -105,7 +107,7 @@ export function checkUnits(words: Word[]): CheckUnit[] {
       label: `${u.field}：${u.label}`,
       make: () => {
         const q = makeUnitQ([u.id])
-        return { prompt: q.prompt, tex: q.tex, choices: q.choices, answer: q.answer, note: q.note, viz: q.viz }
+        return { prompt: q.prompt, tex: q.tex, choices: q.choices, answer: q.answer, note: q.note, viz: q.viz, flag: q.flag }
       },
     })
   }

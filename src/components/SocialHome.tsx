@@ -8,6 +8,7 @@ import { Check, MapIcon, X } from '../icons'
 import { UnitList, UnitQuiz } from './UnitQuiz'
 import { UNITS } from '../subjects/units'
 import '../subjects/social'
+import '../subjects/world'
 import { WorldCorner } from './WorldCorner'
 
 // 国名しりとり・ずかんは地図と国旗が大きいので、開いたときに読みこむ

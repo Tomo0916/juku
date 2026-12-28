@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { SolveTop } from './SolveTop'
 import { useFocusMode } from '../focus'
 import { ProbViz } from './ProbViz'
+import { FlagImg } from '../social/Flag'
 import { logActivity } from '../activity'
 import { loadProfile } from '../avatar/profile'
 import { CHECK_COUNT, type CheckQ, type CheckUnit, PASS_RATE, makeCheck, sendCheck } from '../checks'
@@ -149,6 +150,11 @@ function QView({ q, answered }: { q: CheckQ; answered: boolean }) {
   return (
     <>
       {q.figure && <div className="proof-fig" dangerouslySetInnerHTML={{ __html: q.figure }} />}
+      {q.flag && (
+        <div className="q-flag">
+          <FlagImg a2={q.flag} name="問題" size={200} />
+        </div>
+      )}
       {q.geo?.mapPref && region && (
         <div className="geo-map">
           <JapanMap view={q.geo.mapPref === 'okinawa' ? OKINAWA_VIEW : region.view} region={region.key} highlight={q.geo.kind === 'gpref' || answered ? q.geo.mapPref : undefined} />
