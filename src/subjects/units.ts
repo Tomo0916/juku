@@ -9,6 +9,8 @@ export interface QA {
   note?: string
   /** 解説の図（確率の表・樹形図など） */
   viz?: Viz
+  /** 問題といっしょに見せる国旗（ISO 2文字） */
+  flag?: string
 }
 
 /** 解説の図 */
@@ -52,13 +54,14 @@ export interface UnitQ {
   answer: string
   note?: string
   viz?: Viz
+  flag?: string
 }
 /** 単元から1問（choices は4つ） */
 export function makeUnitQ(unitIds: string[]): UnitQ {
   const us = UNITS.filter((u) => unitIds.includes(u.id))
   const u = us[Math.floor(Math.random() * us.length)] ?? UNITS[0]
   const it = u.gen ? u.gen() : u.items[Math.floor(Math.random() * u.items.length)]
-  return { key: `${u.id}:${it.q}`, unit: u.id, tex: u.tex, prompt: it.q, choices: shuffle([it.a, ...it.wrong.slice(0, 3)]), answer: it.a, note: it.note, viz: it.viz }
+  return { key: `${u.id}:${it.q}${it.flag ? `:${it.flag}` : ''}`, unit: u.id, tex: u.tex, prompt: it.q, choices: shuffle([it.a, ...it.wrong.slice(0, 3)]), answer: it.a, note: it.note, viz: it.viz, flag: it.flag }
 }
 
 /** 単元の問題数（自動の単元は「∞」） */

@@ -1167,3 +1167,5 @@ h1, h2, .page-title { font-family: var(--display); }
 .cb-list .nm small { color: var(--ink-2); font-size: 0.75rem; }
 .cb-list .ht { font-weight: 800; color: var(--rc); font-size: 0.9rem; }
 .cb-list .ht.n { color: var(--ng); }
+.q-flag { display: flex; justify-content: center; margin: 6px 0 2px; }
+.q-flag .flag { width: min(200px, 60vw); height: auto; aspect-ratio: 3 / 2; border-radius: 8px; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.15), 0 4px 0 var(--shade); }

@@ -10,6 +10,7 @@ import { logActivity } from '../activity'
 import { UNITS, type UnitQ, type UnitSubject, makeUnitQ } from '../subjects/units'
 import { texHtml } from '../math/tex'
 import { ProbViz } from './ProbViz'
+import { FlagImg } from '../social/Flag'
 
 /** 数式（$…$）があれば KaTeX で */
 const T = ({ s, tex }: { s: string; tex?: boolean }) => (tex ? <span dangerouslySetInnerHTML={{ __html: texHtml(s) }} /> : <>{s}</>)
@@ -106,6 +107,11 @@ export function UnitQuestionView({ q, chosen, onAnswer }: { q: UnitQ; chosen: st
   const answered = chosen != null
   return (
     <div className="question geo-q">
+      {q.flag && (
+        <div className="q-flag">
+          <FlagImg a2={q.flag} name="問題" size={200} />
+        </div>
+      )}
       <p className="geo-prompt">
         <T s={q.prompt} tex={q.tex} />
       </p>
