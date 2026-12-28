@@ -9,16 +9,21 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg'],
+      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: '英単語1400',
-        short_name: '英単語',
-        description: '単語帳と連動して覚える英単語アプリ',
+        name: '学習アプリ',
+        short_name: '学習アプリ',
+        description: '英語・数学・社会・理科・国語を練習して、みんなでバトルできる学習アプリ',
         lang: 'ja',
-        theme_color: '#c4562f',
-        background_color: '#faf7f2',
+        theme_color: '#c2410c',
+        background_color: '#fff7e8',
         display: 'standalone',
-        icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+        ],
       },
       workbox: {
         // 単語データ（Supabase）はアプリ内で IndexedDB ではなく localStorage にキャッシュするため、ここでは静的資産のみ
