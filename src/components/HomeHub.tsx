@@ -90,7 +90,7 @@ export function HomeHub({
   for (const a of hw.filter((x) => !x.done)) items.push({ k: 'homework', a })
   const last = lastStudy()
   if (last) {
-    const label = last.subject === 'english' ? `英単語（${MODE_LABEL[last.kind] ?? '練習'}）` : (unitLabel(last.kind) ?? SUBJECT_NAME[last.subject] ?? '')
+    const label = last.subject === 'english' ? `英単語（${MODE_LABEL[last.kind] ?? '練習'}）` : (last.kind === 'shiritori' ? '国名しりとり' : (unitLabel(last.kind) ?? SUBJECT_NAME[last.subject] ?? ''))
     if (!(today && today.unit === last.kind)) items.push({ k: 'continue', subject: last.subject, kind: last.kind, label })
   }
   const [first, ...rest] = items
