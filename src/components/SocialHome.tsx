@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { SolveTop } from './SolveTop'
 import { useFocusMode } from '../focus'
 import { logActivity } from '../activity'
@@ -8,6 +8,12 @@ import { Check, MapIcon, X } from '../icons'
 import { UnitList, UnitQuiz } from './UnitQuiz'
 import { UNITS } from '../subjects/units'
 import '../subjects/social'
+import { WorldCorner } from './WorldCorner'
+
+// 国名しりとり・ずかんは地図と国旗が大きいので、開いたときに読みこむ
+const Shiritori = lazy(() => import('./Shiritori').then((m) => ({ default: m.Shiritori })))
+const CountryBook = lazy(() => import('./Shiritori').then((m) => ({ default: m.CountryBook })))
+const Loading = <div className="center">読みこみ中…</div>
 
 const COUNT = 10
 const KINDS: GeoKind[] = ['gpref', 'gcap', 'gfact']
@@ -26,6 +32,7 @@ export function SocialHome({ launch, onLaunched }: { launch?: { regions?: Region
   const [kinds, setKinds] = useState<GeoKind[]>(saved?.kinds ?? [...KINDS])
   const [playing, setPlaying] = useState(false)
   const [unitPlay, setUnitPlay] = useState<{ units: string[]; title: string } | null>(null)
+  const [world, setWorld] = useState<'' | 'shiritori' | 'book'>('')
   // 宿題から来たら、その範囲ですぐに始める
   useEffect(() => {
     const u = launch?.unit ? UNITS.find((x) => x.id === launch.unit) : null
@@ -49,10 +56,13 @@ export function SocialHome({ launch, onLaunched }: { launch?: { regions?: Region
   }
 
   if (unitPlay) return <UnitQuiz units={unitPlay.units} title={unitPlay.title} onExit={() => setUnitPlay(null)} />
+  if (world)
+    return <Suspense fallback={Loading}>{world === 'shiritori' ? <Shiritori onExit={() => setWorld('')} /> : <CountryBook onExit={() => setWorld('')} />}</Suspense>
   if (playing) return <GeoQuiz regions={regions} kinds={kinds} onExit={() => setPlaying(false)} />
   const ok = regions.length > 0 && kinds.length > 0
   return (
     <div className="social-home">
+      <WorldCorner onPlay={() => setWorld('shiritori')} onBook={() => setWorld('book')} />
       <section className="subject-section">
         <h3>
           <MapIcon size={18} /> 日本地理（日本の諸地域）
