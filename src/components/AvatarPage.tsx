@@ -7,6 +7,7 @@ import { GEAR, TIERS, type CheckSubject, type CheckUnit, checkUnits, tierOf } fr
 import { SUBJECT_NAME } from '../activity'
 import type { Word } from '../types'
 import { CheckTest } from './CheckTest'
+import { ScoreUp } from './ScoreUp'
 import { useXp } from '../xp'
 
 type Tool = 'pen' | 'fill' | 'erase'
@@ -27,6 +28,7 @@ export function AvatarPage({ words, onBack }: { words: Word[] | null; onBack: ()
   const drawing = useRef(false)
   const units = useMemo(() => (words ? checkUnits(words) : []), [words])
   const [checking, setChecking] = useState<CheckUnit | null>(null)
+  const [scores, setScores] = useState(false)
   const passes = prof.passes ?? {}
 
   useEffect(() => {
@@ -71,6 +73,7 @@ export function AvatarPage({ words, onBack }: { words: Word[] | null; onBack: ()
   }
 
   if (checking) return <CheckTest unit={checking} onExit={() => setChecking(null)} />
+  if (scores) return <ScoreUp onBack={() => setScores(false)} />
   const subjects = (['english', 'math', 'social', 'science', 'japanese'] as CheckSubject[]).filter((sj) => units.some((u) => u.subject === sj))
   return (
     <div className="avatar-page">
@@ -97,6 +100,14 @@ export function AvatarPage({ words, onBack }: { words: Word[] | null; onBack: ()
           </p>
           <p className="lv">Lv.{xp?.lv ?? 1}</p>
         </div>
+      </section>
+
+      <section>
+        <h3>成績アップ</h3>
+        <button className="check-item score-open" onClick={() => setScores(true)}>
+          <span>定期テストの 目標・手ごたえ・結果・次の対策 を書く</span>
+          <ChevronRight size={18} />
+        </button>
       </section>
 
       <section>

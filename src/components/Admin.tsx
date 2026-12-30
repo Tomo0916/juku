@@ -4,6 +4,7 @@ import { loadFixedNames } from '../names'
 import { supabase } from '../supabase'
 import type { Word } from '../types'
 import { AdminReports } from './AdminReports'
+import { AdminScores } from './AdminScores'
 import { TodayUnitPanel } from './TodayUnitPanel'
 import { ArrowLeft, ChevronRight, ClipboardList, Play, Square, Swords } from '../icons'
 
@@ -217,6 +218,9 @@ export function Admin({ me, words, onBack, onBattle, onRecords }: { me: string; 
           </details>
         )}
       </section>
+
+      {/* ---------- 成績アップ ---------- */}
+      <AdminScores />
 
       {/* ---------- 修正リクエスト ---------- */}
       <AdminReports words={words} />
