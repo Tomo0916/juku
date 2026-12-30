@@ -1169,3 +1169,56 @@ h1, h2, .page-title { font-family: var(--display); }
 .cb-list .ht.n { color: var(--ng); }
 .q-flag { display: flex; justify-content: center; margin: 6px 0 2px; }
 .q-flag .flag { width: min(200px, 60vw); height: auto; aspect-ratio: 3 / 2; border-radius: 8px; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.15), 0 4px 0 var(--shade); }
+
+/* ---------- 成績アップ（ScoreUp / AdminScores） ---------- */
+.score-page { padding-bottom: 24px; }
+.score-list { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px; }
+.score-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; padding: 12px 14px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); color: var(--ink); text-align: left; }
+.score-name { flex: 1; font-weight: 700; }
+.score-name small { color: var(--ink-2); font-weight: 400; }
+.score-steps { display: flex; gap: 4px; }
+.score-steps i { font-style: normal; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); font-size: 0.85rem; }
+.score-steps i.on { background: var(--ok-soft); color: var(--ok); font-weight: 700; }
+.score-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 14px 14px; margin: 12px 0; }
+.score-card.done { border-color: var(--ok); }
+.score-card h3 { display: flex; align-items: center; gap: 6px; color: var(--ink); font-size: 0.9rem; letter-spacing: 0; }
+.score-points { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; align-items: end; }
+.score-points > .fine { grid-column: 1 / -1; }
+.score-points label { display: grid; gap: 2px; font-size: 0.75rem; color: var(--ink-2); text-align: center; }
+.score-points input, .score-text input { width: 100%; padding: 8px 4px; font-size: 1rem; text-align: center; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font-variant-numeric: tabular-nums; }
+.score-total { grid-column: 1 / -1; text-align: right; font-variant-numeric: tabular-nums; }
+.score-diff { margin: 8px 0; font-variant-numeric: tabular-nums; }
+.score-diff .up, .score-table .up { color: var(--ok); }
+.score-diff .down, .score-table .down { color: var(--ng); }
+.score-causes { display: grid; gap: 6px; }
+.score-causes label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.9rem; }
+.stepper { display: inline-flex; align-items: center; gap: 6px; }
+.stepper button { width: 36px; height: 36px; border-radius: 10px; background: var(--surface-2); color: var(--ink); font-size: 1.1rem; }
+.stepper b { min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
+.score-text { display: grid; gap: 4px; font-size: 0.85rem; color: var(--ink-2); margin-top: 10px; }
+.score-text textarea { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font: inherit; resize: vertical; }
+.score-text input { max-width: 140px; }
+.score-comment { background: var(--accent-soft); border-radius: var(--radius); padding: 10px 14px; margin: 12px 0; }
+.score-comment p { margin: 4px 0 0; white-space: pre-wrap; }
+.score-save { position: sticky; bottom: 8px; }
+.score-chart { margin: 0; }
+.score-chart svg { width: 100%; max-width: 480px; display: block; }
+.score-chart text { fill: var(--ink-2); font-size: 10px; }
+.score-chart .grid { stroke: var(--line); }
+.score-chart polyline { stroke-width: 2.5; }
+.score-chart .l-target polyline { stroke: var(--ink-2); stroke-dasharray: 5 4; } .score-chart .l-target circle { fill: var(--ink-2); }
+.score-chart .l-pred polyline { stroke: var(--l1); } .score-chart .l-pred circle { fill: var(--l1); }
+.score-chart .l-actual polyline { stroke: var(--accent); } .score-chart .l-actual circle { fill: var(--accent); }
+.score-legend { display: flex; gap: 12px; font-size: 0.78rem; }
+.score-legend .l-target { color: var(--ink-2); } .score-legend .l-pred { color: var(--l1); } .score-legend .l-actual { color: var(--accent); }
+.score-table-wrap { overflow-x: auto; margin-top: 12px; }
+.score-table { border-collapse: collapse; width: 100%; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.score-table th, .score-table td { border-bottom: 1px solid var(--line); padding: 6px; text-align: center; white-space: nowrap; }
+.score-table th:first-child, .score-table td:first-child { text-align: left; }
+.score-table .ghost.on { background: var(--ok-soft); color: var(--ok); }
+.score-comment-edit { display: flex; gap: 4px; }
+.score-comment-edit input { min-width: 140px; padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+.score-bars { list-style: none; padding: 0; display: grid; gap: 4px; }
+.score-bars li { display: grid; grid-template-columns: 9em 1fr 2.5em; align-items: center; gap: 8px; font-size: 0.85rem; }
+.score-bars i { display: block; height: 12px; border-radius: 6px; background: var(--accent); min-width: 2px; }
+.score-bars b { text-align: right; }
