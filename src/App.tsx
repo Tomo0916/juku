@@ -20,6 +20,7 @@ import './subjects/social'
 import './subjects/world'
 import './subjects/science'
 import './subjects/japanese'
+import './subjects/iimawashi'
 import { UnitsHome } from './components/UnitQuiz'
 import { Records } from './components/Records'
 import { type Assignment, logActivity, setCurrentAssignment, flushActivity, SUBJECT_NAME } from './activity'
@@ -389,7 +390,7 @@ export default function App() {
               {subject === 'japanese' && (
                 <UnitsHome
                   subject="japanese"
-                  intro="教科書（光村図書「国語」）の文法・漢字・言葉・古典の一問一答。単元を選ぶと10問。"
+                  intro="教科書（光村図書「国語」）の文法・漢字・言葉・古典の一問一答と、発展の「難しい言い回し」。単元を選ぶと10問。"
                   launch={launch?.unit ? launch : null}
                   onLaunched={() => setLaunch(null)}
                 />

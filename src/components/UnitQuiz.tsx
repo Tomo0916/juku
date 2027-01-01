@@ -11,6 +11,8 @@ import { UNITS, type UnitQ, type UnitSubject, makeUnitQ } from '../subjects/unit
 import { texHtml } from '../math/tex'
 import { ProbViz } from './ProbViz'
 import { FlagImg } from '../social/Flag'
+import { IimawashiBook, IimawashiCorner } from './IimawashiBook'
+import { II_THEMES } from '../subjects/iimawashi'
 
 /** 数式（$…$）があれば KaTeX で */
 const T = ({ s, tex }: { s: string; tex?: boolean }) => (tex ? <span dangerouslySetInnerHTML={{ __html: texHtml(s) }} /> : <>{s}</>)
@@ -228,6 +230,8 @@ export function UnitList({ subject, fields, onPlay }: { subject: UnitSubject; fi
 /** 理科・国語のホーム：単元の一覧と練習（宿題から来たらすぐ始める） */
 export function UnitsHome({ subject, intro, launch, onLaunched }: { subject: UnitSubject; intro: string; launch?: { unit?: string; n: number } | null; onLaunched?: () => void }) {
   const [play, setPlay] = useState<{ units: string[]; title: string } | null>(null)
+  const [book, setBook] = useState('') // 言い回しずかんで開いているテーマ（空なら閉じている）
+  const start = (units: string[], title: string) => setPlay({ units, title })
   useEffect(() => {
     const u = launch?.unit ? UNITS.find((x) => x.id === launch.unit) : null
     if (u) {
@@ -236,10 +240,12 @@ export function UnitsHome({ subject, intro, launch, onLaunched }: { subject: Uni
     }
   }, [launch?.n]) // eslint-disable-line react-hooks/exhaustive-deps
   if (play) return <UnitQuiz units={play.units} title={play.title} onExit={() => setPlay(null)} />
+  if (book) return <IimawashiBook theme={book} setTheme={setBook} onExit={() => setBook('')} onPlay={start} />
   return (
     <div className="units-home">
       <p className="fine">{intro}</p>
-      <UnitList subject={subject} onPlay={(units, title) => setPlay({ units, title })} />
+      {subject === 'japanese' && <IimawashiCorner onBook={() => (setBook(II_THEMES[0].id), window.scrollTo({ top: 0 }))} onPlay={start} />}
+      <UnitList subject={subject} onPlay={start} />
     </div>
   )
 }
